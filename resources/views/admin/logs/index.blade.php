@@ -66,7 +66,6 @@
                             <td class="whitespace-nowrap">{{ $log->work_date->translatedFormat('d M Y') }}</td>
                             <td>
                                 <div class="font-medium">{{ $log->employee->name }}</div>
-                                <div class="font-mono text-xs text-slate-500">{{ $log->employee->employee_code }} · {{ $log->employee->company_name ?? '-' }}</div>
                             </td>
                             <td>{{ $log->branch?->name ?? '-' }}</td>
                             <td class="whitespace-nowrap">

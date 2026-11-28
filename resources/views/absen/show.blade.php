@@ -1,7 +1,12 @@
 <x-app-layout>
     @php
         $schedule = $employee->workSchedule;
-        $branch = $employee->homeBranch();
+        $allowedBranches = $employee->allowedBranches()->map(fn ($b) => [
+            'name' => $b->name,
+            'lat' => (float) $b->latitude,
+            'lng' => (float) $b->longitude,
+            'radius' => (int) $b->radius_meter,
+        ])->values();
         $in = $today?->check_in_at;
         $out = $today?->check_out_at;
     @endphp
@@ -32,7 +37,7 @@
         <section class="card divide-y divide-slate-100 text-sm">
             <div class="flex items-center gap-3 p-4">
                 <span class="grid h-9 w-9 place-items-center rounded-xl bg-violet-50 text-violet-600"><x-icon name="pin" class="h-5 w-5" /></span>
-                <div><p class="text-xs text-slate-500">Lokasi absen</p><p class="font-medium text-slate-900">{{ $branch->name }} <span class="font-normal text-slate-500">· radius {{ $branch->radius_meter }} m</span></p></div>
+                <div><p class="text-xs text-slate-500">Lokasi terdeteksi</p><p id="branch-detect" class="font-medium text-slate-900">Mendeteksi lokasi…</p></div>
             </div>
             <div class="flex items-center gap-3 p-4">
                 <span class="grid h-9 w-9 place-items-center rounded-xl bg-teal-50 text-teal-600"><x-icon name="calendar" class="h-5 w-5" /></span>
@@ -179,13 +184,41 @@
                 return;
             }
 
+            // Cabang yang boleh dipakai karyawan ini (sudah difilter server)
+            const allowed = @json($allowedBranches);
+            const detect = document.getElementById('branch-detect');
+
+            function distanceM(lat1, lng1, lat2, lng2) {
+                const R = 6371000, toRad = (d) => d * Math.PI / 180;
+                const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+                const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+                return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            }
+
+            function showBranch(lat, lng) {
+                let best = null;
+                for (const b of allowed) {
+                    const d = distanceM(lat, lng, b.lat, b.lng);
+                    if (d <= b.radius && (!best || d < best.d)) best = { name: b.name, d };
+                }
+                detect.textContent = best
+                    ? best.name + ' · ' + Math.round(best.d) + ' m'
+                    : 'Tidak terdeteksi di cabang mana pun';
+                detect.className = 'font-medium ' + (best ? 'text-slate-900' : 'text-rose-600');
+            }
+
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
                     latInput.value = pos.coords.latitude;
                     lngInput.value = pos.coords.longitude;
+                    showBranch(pos.coords.latitude, pos.coords.longitude);
                     setState('ok', 'Lokasi terbaca (akurasi ±' + Math.round(pos.coords.accuracy) + ' m).');
                 },
-                (err) => setState('err', 'Lokasi tidak terbaca: ' + err.message + '. Izinkan akses lokasi di browser.'),
+                (err) => {
+                    detect.textContent = 'Lokasi belum terbaca';
+                    detect.className = 'font-medium text-rose-600';
+                    setState('err', 'Lokasi tidak terbaca: ' + err.message + '. Izinkan akses lokasi di browser.');
+                },
                 { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
             );
 

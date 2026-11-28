@@ -61,9 +61,6 @@ class EmployeeController extends Controller
                 'position_id' => $data['position_id'],
             ]));
 
-            if ($data['permitted_branch_ids'] !== null) {
-                $employee->permittedBranches()->sync($data['permitted_branch_ids']);
-            }
         });
 
         return redirect()->route('admin.employees.index')->with('status', 'Karyawan berhasil ditambahkan.');
@@ -74,7 +71,7 @@ class EmployeeController extends Controller
         $this->authorizeBranch($request, $employee);
 
         return view('admin.employees.form', array_merge($this->formData($request), [
-            'employee' => $employee->load('user', 'permittedBranches', 'company'),
+            'employee' => $employee->load('user', 'company'),
         ]));
     }
 
@@ -89,9 +86,6 @@ class EmployeeController extends Controller
                 'position_id' => $data['position_id'],
             ]));
 
-            if ($data['permitted_branch_ids'] !== null) {
-                $employee->permittedBranches()->sync($data['permitted_branch_ids']);
-            }
 
             // Akun login dibuat jika belum ada dan email diisi
             if (! $employee->user_id && ! empty($data['login_email'])) {
@@ -129,8 +123,6 @@ class EmployeeController extends Controller
             'divisions' => Division::orderBy('name')->get(),
             'schedules' => WorkSchedule::with('days')->orderBy('name')->get(),
             'positions' => Position::orderBy('name')->get(),
-            'allBranches' => Branch::with('companies')->orderBy('name')->get(),
-            'canSetPermittedBranches' => $scope === null,
         ];
     }
 
@@ -175,18 +167,7 @@ class EmployeeController extends Controller
             'login_email' => ['nullable', 'email', 'max:255', 'unique:users,email'],
             'password' => ['nullable', 'required_with:login_email', 'string', 'min:8'],
 
-            // Lokasi izin tambahan di luar aturan perusahaan, hanya super admin
-            'permitted_branch_ids' => ['nullable', 'array'],
-            'permitted_branch_ids.*' => ['exists:branches,id'],
         ]);
-
-        $scope = $this->branchScope($request);
-        if ($scope) {
-            // Admin cabang tidak mengubah lokasi izin tambahan
-            $data['permitted_branch_ids'] = null;
-        } else {
-            $data['permitted_branch_ids'] = array_values(array_unique(array_map('intval', $data['permitted_branch_ids'] ?? [])));
-        }
 
         foreach (['division_id', 'email', 'phone', 'join_date', 'work_schedule_id', 'position_id', 'login_email', 'password'] as $key) {
             $data[$key] = $data[$key] ?? null;

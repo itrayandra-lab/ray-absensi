@@ -43,7 +43,7 @@
                                 <td>{{ $employee->company_name ?? '-' }}</td>
                                 <td>{{ $employee->division_name ?? '-' }}</td>
                                 <td>{{ $employee->position?->name ?? '—' }}</td>
-                                <td>{{ $employee->homeBranch()?->name ?? '—' }}</td>
+                                <td>{{ $employee->allowedBranches()->pluck('name')->implode(', ') ?: '—' }}</td>
                                 <td>{{ $employee->workSchedule?->name ?? '—' }}</td>
                                 <td>{{ $employee->user?->email ?? '—' }}</td>
                                 <td class="text-right whitespace-nowrap space-x-3">

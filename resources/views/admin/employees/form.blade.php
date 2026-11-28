@@ -106,23 +106,6 @@
                     </div>
                 </section>
 
-                @if ($canSetPermittedBranches)
-                    <section class="space-y-3 border-t border-slate-100 pt-6">
-                        <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Lokasi absen tambahan</h3>
-                        <p class="hint">Karyawan boleh absen di lokasi ini selain cabang utama, asalkan berada dalam radius lokasi tersebut. Lokasi boleh dari perusahaan lain.</p>
-                        @php $permitted = old('permitted_branch_ids', $employee->permittedBranches->pluck('id')->all()); @endphp
-                        <div class="grid gap-2 sm:grid-cols-2">
-                            @foreach ($allBranches as $b)
-                                <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
-                                    <input type="checkbox" name="permitted_branch_ids[]" value="{{ $b->id }}" @checked(in_array($b->id, array_map('intval', $permitted)))
-                                        class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                    <span>{{ $b->name }} <span class="text-xs text-slate-500">· {{ $b->companies->pluck("nama")->implode(", ") ?: "-" }}</span></span>
-                                </label>
-                            @endforeach
-                        </div>
-                    </section>
-                @endif
-
                 {{-- Akun login --}}
                 <section class="space-y-4 border-t border-slate-100 pt-6">
                     <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Akun login</h3>
