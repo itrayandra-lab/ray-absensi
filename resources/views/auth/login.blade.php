@@ -36,4 +36,10 @@
 
         <x-primary-button class="w-full !py-3 !text-base">Masuk</x-primary-button>
     </form>
+
+    @if (Route::has('register'))
+        <p class="mt-6 text-center text-sm text-slate-500">
+            Belum punya akun? <a class="link" href="{{ route('register') }}">Daftar sebagai karyawan</a>
+        </p>
+    @endif
 </x-guest-layout>
