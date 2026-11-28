@@ -1,0 +1,63 @@
+@php
+    $user = Auth::user();
+    $isSuper = $user->role === \App\Models\User::ROLE_SUPER_ADMIN;
+    $initials = collect(explode(' ', trim($user->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
+@endphp
+
+<div class="flex h-full flex-col bg-white">
+    {{-- Brand --}}
+    <a href="{{ route('dashboard') }}" class="flex items-center gap-3 px-5 h-16 shrink-0">
+        <span class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/30">
+            <x-icon name="clock" class="h-5 w-5" />
+        </span>
+        <span class="text-base font-bold tracking-tight text-slate-900">Ray<span class="text-indigo-600">Attendance</span></span>
+    </a>
+
+    {{-- Menu --}}
+    <nav class="flex-1 overflow-y-auto px-3 pb-4">
+        <x-nav-item :href="route('dashboard')" icon="home" :active="request()->routeIs('dashboard')">Beranda</x-nav-item>
+
+        @if ($user->employee)
+            <x-nav-item :href="route('absen.show')" icon="clock" :active="request()->routeIs('absen.*')">Absen Saya</x-nav-item>
+            <x-nav-item :href="route('pengajuan.index')" icon="inbox" :active="request()->routeIs('pengajuan.*')">Pengajuan Saya</x-nav-item>
+        @endif
+
+        @if ($user->isAdmin())
+            <div class="nav-section">Absensi</div>
+            <x-nav-item :href="route('admin.attendances.index', ['filter' => 'pending'])" icon="clipboard" :active="request()->routeIs('admin.attendances.*')" :badge="$pendingAttendance ?? 0">Review Absensi</x-nav-item>
+            <x-nav-item :href="route('admin.pengajuan.index')" icon="inbox" :active="request()->routeIs('admin.pengajuan.*')" :badge="$pendingSubmissions ?? 0">Persetujuan</x-nav-item>
+            <x-nav-item :href="route('admin.reports.index')" icon="chart" :active="request()->routeIs('admin.reports.*')">Rekap Bulanan</x-nav-item>
+
+            <div class="nav-section">Data</div>
+            <x-nav-item :href="route('admin.employees.index')" icon="users" :active="request()->routeIs('admin.employees.*')">Karyawan</x-nav-item>
+        @endif
+
+        @if ($isSuper)
+            <x-nav-item :href="route('admin.branches.index')" icon="pin" :active="request()->routeIs('admin.branches.*')">Cabang &amp; Radius</x-nav-item>
+            <x-nav-item :href="route('admin.work-schedules.index')" icon="calendar" :active="request()->routeIs('admin.work-schedules.*')">Jam Kerja</x-nav-item>
+            <x-nav-item :href="route('admin.holidays.index')" icon="sun" :active="request()->routeIs('admin.holidays.*')">Hari Libur</x-nav-item>
+
+            <div class="nav-section">Organisasi</div>
+            <x-nav-item :href="route('admin.companies.index')" icon="building" :active="request()->routeIs('admin.companies.*')">Perusahaan</x-nav-item>
+            <x-nav-item :href="route('admin.divisions.index')" icon="users" :active="request()->routeIs('admin.divisions.*')">Divisi</x-nav-item>
+            <x-nav-item :href="route('admin.positions.index')" icon="briefcase" :active="request()->routeIs('admin.positions.*')">Jabatan</x-nav-item>
+        @endif
+    </nav>
+
+    {{-- User --}}
+    <div class="border-t border-slate-100 p-3 space-y-1">
+        <a href="{{ route('profile.edit') }}" class="flex items-center gap-3 rounded-xl p-2 hover:bg-slate-50 transition">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">{{ $initials }}</span>
+            <span class="min-w-0">
+                <span class="block truncate text-sm font-semibold text-slate-800">{{ $user->name }}</span>
+                <span class="block truncate text-xs text-slate-500">{{ $user->email }}</span>
+            </span>
+        </a>
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button type="submit" class="nav-item w-full hover:!bg-rose-50 hover:!text-rose-600">
+                <x-icon name="logout" class="h-5 w-5" /> Keluar
+            </button>
+        </form>
+    </div>
+</div>

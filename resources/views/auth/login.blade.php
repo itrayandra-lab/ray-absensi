@@ -1,0 +1,39 @@
+<x-guest-layout>
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Selamat datang</h1>
+        <p class="mt-1 text-sm text-slate-500">Masuk untuk melanjutkan ke absensi.</p>
+    </div>
+
+    <x-auth-session-status class="mb-4" :status="session('status')" />
+
+    <form method="POST" action="{{ route('login') }}" class="space-y-4" x-data="{ show: false }">
+        @csrf
+
+        <div>
+            <x-input-label for="email" value="Email" />
+            <x-text-input id="email" class="!py-3" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" placeholder="nama@perusahaan.com" />
+            <x-input-error :messages="$errors->get('email')" class="mt-1.5" />
+        </div>
+
+        <div>
+            <div class="flex items-center justify-between">
+                <x-input-label for="password" value="Password" />
+                @if (Route::has('password.request'))
+                    <a class="link text-xs" href="{{ route('password.request') }}">Lupa password?</a>
+                @endif
+            </div>
+            <div class="relative">
+                <x-text-input id="password" class="!py-3 !pr-20" x-bind:type="show ? 'text' : 'password'" type="password" name="password" required autocomplete="current-password" placeholder="••••••••" />
+                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 px-4 text-xs font-semibold text-slate-500 hover:text-indigo-600" x-text="show ? 'Sembunyi' : 'Lihat'">Lihat</button>
+            </div>
+            <x-input-error :messages="$errors->get('password')" class="mt-1.5" />
+        </div>
+
+        <label for="remember_me" class="inline-flex cursor-pointer items-center gap-2">
+            <input id="remember_me" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" name="remember">
+            <span class="text-sm text-slate-600">Ingat saya</span>
+        </label>
+
+        <x-primary-button class="w-full !py-3 !text-base">Masuk</x-primary-button>
+    </form>
+</x-guest-layout>
