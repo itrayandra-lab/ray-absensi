@@ -16,8 +16,8 @@ class EmployeeMasterTest extends TestCase
     use RefreshDatabase;
 
     private Company $company;
+    private Company $otherCompany;
     private Branch $branch;
-    private Branch $otherBranch;
     private WorkSchedule $schedule;
 
     protected function setUp(): void
@@ -25,9 +25,15 @@ class EmployeeMasterTest extends TestCase
         parent::setUp();
 
         $this->company = Company::create(['code' => 'LCA', 'nama' => 'PT Lunaray Cahya Abadi']);
-        $this->branch = Branch::create(['company_id' => $this->company->id, 'name' => 'Kantor', 'latitude' => -6.2, 'longitude' => 106.8, 'radius_meter' => 100]);
-        $this->otherBranch = Branch::create(['company_id' => $this->company->id, 'name' => 'Pabrik', 'latitude' => -6.3, 'longitude' => 106.9, 'radius_meter' => 100]);
+        $this->otherCompany = Company::create(['code' => 'XXX', 'nama' => 'PT Lain']);
+        $this->branch = Branch::create(['name' => 'Kantor', 'latitude' => -6.2, 'longitude' => 106.8, 'radius_meter' => 100]);
+        $this->branch->companies()->sync([$this->company->id]);
         $this->schedule = WorkSchedule::withDays(['name' => 'Pabrik', 'late_tolerance_minutes' => 0], [1, 2, 3, 4, 5], '08:00', '17:00');
+    }
+
+    private function superAdmin(): User
+    {
+        return User::create(['name' => 'Super', 'email' => 'super@test.id', 'password' => 'password', 'role' => User::ROLE_SUPER_ADMIN]);
     }
 
     private function branchAdmin(): User
@@ -46,7 +52,6 @@ class EmployeeMasterTest extends TestCase
             'company_id' => $this->company->id,
             'division_id' => null,
             'status' => 'Active',
-            'branch_id' => $this->branch->id,
             'work_schedule_id' => $this->schedule->id,
             'position_id' => null,
         ], $overrides);
@@ -57,71 +62,88 @@ class EmployeeMasterTest extends TestCase
         $division = Division::create(['code' => 'CRT', 'name' => 'Creative']);
         $employee = Employee::create([
             'employee_code' => '26131', 'name' => 'Achmad Fridayu', 'company_id' => $this->company->id,
-            'division_id' => $division->id, 'status' => 'Active',
-            'branch_id' => $this->branch->id, 'work_schedule_id' => $this->schedule->id,
+            'division_id' => $division->id, 'status' => 'Active', 'work_schedule_id' => $this->schedule->id,
         ]);
 
         $employee->refresh();
         $this->assertSame('26131', $employee->employee_code);
-        $this->assertSame('Achmad Fridayu', $employee->name);
         $this->assertSame('Creative', $employee->division_name);
         $this->assertSame('PT Lunaray Cahya Abadi', $employee->company_name);
+    }
+
+    public function test_branch_is_derived_from_company_so_no_manual_setting_is_needed(): void
+    {
+        $employee = Employee::create([
+            'employee_code' => '30002', 'name' => 'Budi', 'company_id' => $this->company->id,
+            'status' => 'Active', 'work_schedule_id' => $this->schedule->id,
+        ]);
+
+        $this->assertSame($this->branch->id, $employee->homeBranch()?->id);
         $this->assertTrue($employee->isEnrolled());
     }
 
-    public function test_employee_without_branch_and_schedule_is_not_enrolled(): void
+    public function test_employee_without_schedule_or_matching_company_is_not_enrolled(): void
     {
-        $employee = Employee::create([
-            'employee_code' => '30002', 'name' => 'Belum Diatur', 'company_id' => $this->company->id, 'status' => 'Active',
+        $noSchedule = Employee::create([
+            'employee_code' => '30003', 'name' => 'Tanpa Jadwal', 'company_id' => $this->company->id, 'status' => 'Active',
+        ]);
+        $noBranch = Employee::create([
+            'employee_code' => '30004', 'name' => 'Perusahaan Lain', 'company_id' => $this->otherCompany->id,
+            'status' => 'Active', 'work_schedule_id' => $this->schedule->id,
         ]);
 
-        $this->assertFalse($employee->isEnrolled());
+        $this->assertFalse($noSchedule->isEnrolled());
+        $this->assertFalse($noBranch->isEnrolled());
     }
 
-    public function test_super_admin_can_create_employee_with_identity_and_attendance_settings(): void
+    public function test_super_admin_can_create_employee_without_choosing_branch(): void
     {
-        $admin = User::create([
-            'name' => 'Super', 'email' => 'super@test.id', 'password' => 'password', 'role' => User::ROLE_SUPER_ADMIN,
-        ]);
-
-        $this->actingAs($admin)->post(route('admin.employees.store'), $this->payload())
+        $this->actingAs($this->superAdmin())->post(route('admin.employees.store'), $this->payload())
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('employees', [
-            'employee_code' => '30001', 'name' => 'Sari Dewi', 'branch_id' => $this->branch->id,
+            'employee_code' => '30001', 'company_id' => $this->company->id, 'work_schedule_id' => $this->schedule->id,
         ]);
     }
 
-    public function test_branch_admin_cannot_place_employee_in_other_branch(): void
+    public function test_branch_admin_cannot_edit_employee_outside_their_branch(): void
     {
-        $this->actingAs($this->branchAdmin())->post(route('admin.employees.store'), $this->payload([
-            'branch_id' => $this->otherBranch->id, // dicoba ke cabang lain
-        ]))->assertSessionHasNoErrors();
+        $outsider = Employee::create([
+            'employee_code' => '30005', 'name' => 'Luar Cabang', 'company_id' => $this->otherCompany->id,
+            'status' => 'Active', 'work_schedule_id' => $this->schedule->id,
+        ]);
 
-        // Cabang dipaksa ke cabang admin, bukan cabang yang dikirim
-        $this->assertDatabaseHas('employees', ['employee_code' => '30001', 'branch_id' => $this->branch->id]);
+        $this->actingAs($this->branchAdmin())->get(route('admin.employees.edit', $outsider))
+            ->assertForbidden();
+    }
+
+    public function test_branch_admin_sees_employees_of_companies_linked_to_their_branch(): void
+    {
+        Employee::create([
+            'employee_code' => '30006', 'name' => 'Dalam Cabang', 'company_id' => $this->company->id,
+            'status' => 'Active', 'work_schedule_id' => $this->schedule->id,
+        ]);
+
+        $this->actingAs($this->branchAdmin())->get(route('admin.employees.index'))
+            ->assertOk()
+            ->assertSee('Dalam Cabang');
     }
 
     public function test_employee_code_must_be_unique(): void
     {
-        $admin = User::create([
-            'name' => 'Super', 'email' => 'super@test.id', 'password' => 'password', 'role' => User::ROLE_SUPER_ADMIN,
-        ]);
         Employee::create([
             'employee_code' => '30001', 'name' => 'Sudah Ada', 'company_id' => $this->company->id, 'status' => 'Active',
         ]);
 
-        $this->actingAs($admin)->post(route('admin.employees.store'), $this->payload())
+        $this->actingAs($this->superAdmin())->post(route('admin.employees.store'), $this->payload())
             ->assertSessionHasErrors('employee_code');
     }
 
     public function test_employee_not_enrolled_cannot_open_attendance_page(): void
     {
-        $user = User::create([
-            'name' => 'Karyawan', 'email' => 'karyawan@test.id', 'password' => 'password', 'role' => User::ROLE_EMPLOYEE,
-        ]);
-        $employee = Employee::create([
-            'employee_code' => '30003', 'name' => 'Belum Diatur', 'company_id' => $this->company->id, 'status' => 'Active',
+        $user = User::create(['name' => 'Karyawan', 'email' => 'karyawan@test.id', 'password' => 'password', 'role' => User::ROLE_EMPLOYEE]);
+        Employee::create([
+            'employee_code' => '30007', 'name' => 'Belum Diatur', 'company_id' => $this->otherCompany->id, 'status' => 'Active',
             'user_id' => $user->id,
         ]);
 

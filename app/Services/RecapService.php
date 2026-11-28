@@ -25,11 +25,11 @@ class RecapService
         $lastCounted = $end->lt($today) ? $end : $today->copy()->subDay();
 
         // Hanya karyawan yang sudah diatur cabang dan jam kerjanya
+        // Karyawan yang sudah siap absen; filter cabang mengikuti perusahaan dan lokasi izin
         $employees = Employee::with(['company', 'division', 'branch', 'workSchedule', 'position'])
-            ->whereNotNull('branch_id')
             ->whereNotNull('work_schedule_id')
-            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->get()
+            ->filter(fn ($e) => $e->isEnrolled() && (! $branchId || $e->allowedBranches()->contains('id', $branchId)))
             ->sortBy(fn ($e) => $e->name)
             ->values();
 
@@ -65,7 +65,7 @@ class RecapService
                     continue;
                 }
                 $isHoliday = $holidays->contains(fn ($h) => $h->date->isSameDay($day)
-                    && ($h->branch_id === null || $h->branch_id === $employee->branch_id));
+                    && ($h->branch_id === null || $h->branch_id === $employee->homeBranch()?->id));
                 if ($isHoliday) {
                     continue;
                 }
@@ -87,7 +87,7 @@ class RecapService
                 'employee_code' => $employee->employee_code,
                 'name' => $employee->name,
                 'company' => $employee->company_name ?? '-',
-                'branch' => $employee->branch->name,
+                'branch' => $employee->homeBranch()?->name ?? '-',
                 'division' => $employee->division_name ?? '-',
                 'position' => $employee->position?->name ?? '-',
                 'schedule' => $schedule->name,

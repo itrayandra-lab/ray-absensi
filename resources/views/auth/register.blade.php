@@ -4,19 +4,84 @@
         <p class="mt-1 text-sm text-slate-500">Pilih nama Anda dari daftar, lalu buat email dan password untuk login.</p>
     </div>
 
+    @php
+        $options = $employees->map(fn ($e) => [
+            'id' => $e->id,
+            'name' => $e->name,
+            'code' => $e->employee_code,
+            'company' => $e->company?->nama ?? '-',
+        ])->values();
+    @endphp
+
+    <script>
+        window.employeeOptions = @json($options);
+
+        function employeePicker(initialId) {
+            return {
+                open: false,
+                q: '',
+                selectedId: initialId || '',
+                get selected() {
+                    return window.employeeOptions.find(o => String(o.id) === String(this.selectedId)) || null;
+                },
+                get filtered() {
+                    const term = this.q.trim().toLowerCase();
+                    if (!term) return window.employeeOptions;
+                    return window.employeeOptions.filter(o =>
+                        (o.name + ' ' + o.code + ' ' + o.company).toLowerCase().includes(term));
+                },
+                choose(item) {
+                    this.selectedId = item.id;
+                    this.open = false;
+                    this.q = '';
+                },
+                toggle() {
+                    this.open = !this.open;
+                    if (this.open) this.$nextTick(() => this.$refs.search?.focus());
+                },
+            };
+        }
+    </script>
+
     <form method="POST" action="{{ route('register.store') }}" class="space-y-4" x-data="{ show: false }">
         @csrf
 
-        <div>
-            <x-input-label for="employee_id" value="Nama karyawan" />
-            <select id="employee_id" name="employee_id" required class="input !py-3">
-                <option value="">— pilih nama Anda —</option>
-                @foreach ($employees as $employee)
-                    <option value="{{ $employee->id }}" @selected(old('employee_id') == $employee->id)>
-                        {{ $employee->name }} · {{ $employee->employee_code }}{{ $employee->company ? ' · '.$employee->company->nama : '' }}
-                    </option>
-                @endforeach
-            </select>
+        <div x-data="employeePicker({{ (int) old('employee_id', 0) }})" @click.outside="open = false" @keydown.escape.window="open = false" class="relative">
+            <x-input-label value="Nama karyawan" />
+            <input type="hidden" name="employee_id" :value="selectedId" required>
+
+            <button type="button" @click="toggle()" :aria-expanded="open.toString()"
+                class="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-left text-sm shadow-sm transition hover:border-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/15">
+                <span class="min-w-0 truncate" :class="selected ? 'text-slate-900' : 'text-slate-400'"
+                    x-text="selected ? selected.name + ' · ' + selected.code : '— pilih nama Anda —'"></span>
+                <x-icon name="chevron" class="h-4 w-4 shrink-0 text-slate-400 transition" x-bind:class="open ? 'rotate-180' : ''" />
+            </button>
+
+            <div x-show="open" x-cloak x-transition.opacity.duration.150ms
+                class="absolute z-30 mt-2 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10">
+                <div class="border-b border-slate-100 p-2">
+                    <div class="relative">
+                        <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input x-ref="search" x-model="q" type="search" placeholder="Cari nama, NIK, atau perusahaan"
+                            class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/15">
+                    </div>
+                </div>
+
+                <ul class="max-h-72 overflow-y-auto p-1.5" role="listbox">
+                    <template x-for="item in filtered" :key="item.id">
+                        <li>
+                            <button type="button" @click="choose(item)" role="option" :aria-selected="(String(selectedId) === String(item.id)).toString()"
+                                class="flex w-full flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-indigo-50"
+                                :class="String(selectedId) === String(item.id) ? 'bg-indigo-50' : ''">
+                                <span class="text-sm font-medium text-slate-900" x-text="item.name"></span>
+                                <span class="text-xs text-slate-500" x-text="item.code + ' · ' + item.company"></span>
+                            </button>
+                        </li>
+                    </template>
+                    <li x-show="filtered.length === 0" class="px-3 py-8 text-center text-sm text-slate-500">Tidak ada nama yang cocok.</li>
+                </ul>
+            </div>
+
             <p class="mt-1 text-xs text-slate-500">Hanya karyawan yang sudah didaftarkan HR dan belum punya akun.</p>
             <x-input-error :messages="$errors->get('employee_id')" class="mt-1.5" />
         </div>
@@ -24,6 +89,7 @@
         <div>
             <x-input-label for="email" value="Email login" />
             <x-text-input id="email" class="!py-3" type="email" name="email" :value="old('email')" required autocomplete="email" placeholder="nama@perusahaan.com" />
+            <p class="mt-1 text-xs text-slate-500">Jika HR sudah mencatat email Anda, gunakan email yang sama.</p>
             <x-input-error :messages="$errors->get('email')" class="mt-1.5" />
         </div>
 

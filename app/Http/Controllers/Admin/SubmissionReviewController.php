@@ -31,7 +31,7 @@ class SubmissionReviewController extends Controller
 
         $items = $query
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
-            ->when($scope, fn ($q) => $q->whereHas('employee', fn ($e) => $e->where('branch_id', $scope)))
+            ->when($scope, fn ($q) => $q->whereHas('employee', fn ($e) => $e->inBranch($scope)))
             ->latest()
             ->limit(100)
             ->get();
@@ -50,7 +50,7 @@ class SubmissionReviewController extends Controller
         };
 
         $scope = $this->branchScope($request);
-        abort_if($scope && $model->employee->branch_id !== $scope, 403);
+        abort_if($scope && ! $model->employee->allowedBranches()->contains('id', $scope), 403);
 
         $data = $request->validate([
             'decision' => ['required', 'in:approved,rejected'],

@@ -114,7 +114,7 @@ class ProfileController extends Controller
                 ['Email kontak', $e->email ?? '-'],
                 ['Telepon', $e->phone ?? '-'],
                 ['Tanggal masuk', $e->join_date?->translatedFormat('d F Y') ?? '-'],
-                ['Cabang absen utama', $e->branch ? $e->branch->name.' · radius '.$e->branch->radius_meter.' m' : 'Belum diatur'],
+                ['Cabang absen', ($e->allowedBranches()->pluck('name')->implode(', ')) ?: 'Belum ada cabang yang menerima perusahaan Anda'],
                 ['Lokasi izin tambahan', $e->permittedBranches->pluck('name')->implode(', ') ?: '-'],
                 ['Template jam kerja', $e->workSchedule ? $e->workSchedule->name.' · '.$e->workSchedule->summary() : 'Belum diatur'],
             ];

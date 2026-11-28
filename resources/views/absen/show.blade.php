@@ -1,7 +1,7 @@
 <x-app-layout>
     @php
         $schedule = $employee->workSchedule;
-        $branch = $employee->branch;
+        $branch = $employee->homeBranch();
         $in = $today?->check_in_at;
         $out = $today?->check_out_at;
     @endphp

@@ -34,7 +34,7 @@ class AttendanceService
             return $inside[0];
         }
 
-        $home = $employee->branch;
+        $home = $employee->homeBranch();
         $distance = GeoService::distanceMeters($lat, $lng, $home->latitude, $home->longitude);
 
         return ['branch' => $home, 'distance' => $distance, 'inRadius' => false];
@@ -79,7 +79,7 @@ class AttendanceService
         if (! $rule && ! $trip) {
             $reasons[] = 'hari ini bukan hari kerja sesuai jadwal';
         }
-        $holidayName = $this->holidayName($now, $employee->branch_id);
+        $holidayName = $this->holidayName($now, $employee->homeBranch()?->id);
         if ($holidayName && ! $trip) {
             $reasons[] = "hari libur ({$holidayName})";
         }

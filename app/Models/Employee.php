@@ -2,15 +2,18 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Karyawan. Identitas (NIK, nama, perusahaan, divisi, kontak) dikelola di sistem ini.
- * Cabang absen, template jam kerja, dan jabatan diatur setelah karyawan didaftarkan ke absensi.
+ * Karyawan. Identitas dikelola di sistem ini.
+ *
+ * Cabang absen mengikuti perusahaan: karyawan boleh absen di setiap cabang yang menerima perusahaannya,
+ * plus lokasi izin tambahan yang diatur manual. Cabang utama diambil otomatis dari cabang tersebut.
  */
 class Employee extends Model
 {
@@ -41,6 +44,7 @@ class Employee extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Cabang utama manual (opsional). Jika kosong, cabang otomatis dari perusahaan. */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
@@ -61,39 +65,60 @@ class Employee extends Model
         return $this->hasMany(Attendance::class);
     }
 
-    /** Lokasi absen tambahan (boleh lintas perusahaan), di luar cabang utama. */
+    /** Lokasi izin tambahan (diatur manual), boleh lintas perusahaan. */
     public function permittedBranches(): BelongsToMany
     {
         return $this->belongsToMany(Branch::class, 'employee_branch_access');
     }
 
+    /** Cabang yang menerima perusahaan karyawan. */
+    public function companyBranches(): Collection
+    {
+        if (! $this->company_id) {
+            return new Collection();
+        }
+
+        return Branch::whereHas('companies', fn ($q) => $q->where('companies.id', $this->company_id))
+            ->orderBy('name')
+            ->get();
+    }
+
     /**
      * Semua cabang tempat karyawan boleh absen:
-     * - cabang utama,
-     * - cabang yang menerima perusahaan karyawan (sesuai akses perusahaan),
-     * - lokasi izin tambahan yang diatur manual.
+     * cabang utama manual, cabang yang menerima perusahaannya, dan lokasi izin tambahan.
      */
     public function allowedBranches(): Collection
     {
-        $branches = $this->permittedBranches()->get();
-
-        if ($this->company_id) {
-            $branches = $branches->merge(
-                Branch::whereHas('companies', fn ($q) => $q->where('companies.id', $this->company_id))->get()
-            );
-        }
-
+        $branches = new Collection();
         if ($this->branch) {
             $branches->push($this->branch);
         }
+        $branches = $branches->merge($this->companyBranches());
+        $branches = $branches->merge($this->permittedBranches()->get());
 
         return $branches->unique('id')->values();
     }
 
-    /** Sudah diatur untuk absensi (punya cabang dan jam kerja). */
+    /** Cabang utama: pilihan manual, atau cabang pertama yang boleh dipakai. */
+    public function homeBranch(): ?Branch
+    {
+        return $this->branch ?? $this->allowedBranches()->first();
+    }
+
+    /** Sudah siap absen: punya jam kerja dan minimal satu cabang yang boleh dipakai. */
     public function isEnrolled(): bool
     {
-        return $this->branch_id !== null && $this->work_schedule_id !== null;
+        return $this->work_schedule_id !== null && $this->allowedBranches()->isNotEmpty();
+    }
+
+    /** Karyawan yang boleh diakses cabang tertentu (cabang utama, perusahaan terhubung, atau lokasi izin). */
+    public function scopeInBranch(Builder $query, int $branchId): Builder
+    {
+        return $query->where(function (Builder $q) use ($branchId) {
+            $q->where('branch_id', $branchId)
+                ->orWhereHas('company.branches', fn ($b) => $b->where('branches.id', $branchId))
+                ->orWhereHas('permittedBranches', fn ($b) => $b->where('branches.id', $branchId));
+        });
     }
 
     public function getCompanyNameAttribute(): ?string

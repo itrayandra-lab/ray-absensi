@@ -64,7 +64,7 @@ class EmployeeRegistrationController extends Controller
                 'email' => $data['email'],
                 'password' => Hash::make($data['password']),
                 'role' => User::ROLE_EMPLOYEE,
-                'branch_id' => $employee->branch_id,
+                'branch_id' => null,
             ]);
             $employee->update(['user_id' => $user->id]);
 

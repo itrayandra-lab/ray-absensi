@@ -68,17 +68,21 @@
                 {{-- Pengaturan absensi --}}
                 <section class="space-y-4 border-t border-slate-100 pt-6">
                     <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Absensi</h3>
-                    <p class="hint">Karyawan baru bisa absen setelah cabang dan jam kerja diisi.</p>
+                    <div class="rounded-2xl bg-slate-50 p-4 text-sm">
+                        <p class="font-medium text-slate-800">Cabang absen mengikuti perusahaan</p>
+                        <p class="mt-1 text-slate-500">Karyawan otomatis boleh absen di setiap cabang yang menerima perusahaannya. Tidak perlu diatur satu per satu.</p>
+                        @php $companyBranches = $employee->exists ? $employee->companyBranches() : collect(); @endphp
+                        <p class="mt-2 text-slate-700">
+                            @if ($companyBranches->isNotEmpty())
+                                <span class="font-semibold">Cabang:</span> {{ $companyBranches->pluck('name')->implode(', ') }}
+                            @elseif ($employee->exists)
+                                <span class="text-amber-700">Belum ada cabang yang menerima perusahaan ini. Atur di menu Cabang & Radius.</span>
+                            @else
+                                <span class="text-slate-500">Pilih perusahaan dulu. Cabang akan muncul otomatis setelah disimpan.</span>
+                            @endif
+                        </p>
+                    </div>
                     <div class="grid gap-4 sm:grid-cols-2">
-                        <div>
-                            <label class="label">Cabang absen utama</label>
-                            <select name="branch_id" class="input">
-                                <option value="">— belum diatur —</option>
-                                @foreach ($branches as $branch)
-                                    <option value="{{ $branch->id }}" @selected(old('branch_id', $employee->branch_id) == $branch->id)>{{ $branch->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
                         <div>
                             <label class="label">Template jam kerja</label>
                             <select name="work_schedule_id" class="input">

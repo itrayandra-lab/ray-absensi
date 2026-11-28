@@ -35,7 +35,7 @@ class AttendanceHistoryController extends Controller
             ->keyBy(fn ($a) => $a->work_date->toDateString());
 
         $holidays = Holiday::whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->forBranch($employee->branch_id)
+            ->forBranch($employee->homeBranch()?->id)
             ->get()
             ->keyBy(fn ($h) => $h->date->toDateString());
 
