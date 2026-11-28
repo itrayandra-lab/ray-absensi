@@ -1,0 +1,33 @@
+# Humora (Ray-Attendance)
+# Dipakai saat root domain menunjuk ke folder proyek (shared hosting).
+# Semua request diteruskan ke folder public/, yang berisi index.php dan aset publik.
+
+<IfModule mod_rewrite.c>
+    Options -MultiViews -Indexes
+
+    RewriteEngine On
+
+    # Blokir akses langsung ke file dan folder sensitif
+    RewriteRule ^\.env - [F,L]
+    RewriteRule ^\.git - [F,L]
+    RewriteRule ^(app|bootstrap|config|database|routes|tests|vendor|resources|storage/app/imports|storage/framework|storage/logs)(/|$) - [F,L]
+    RewriteRule \.(xlsx|md|lock|log|sql|bak)$ - [F,L]
+
+    # Teruskan Authorization header ke PHP (dibutuhkan untuk API dan beberapa auth)
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Jangan teruskan ulang jika sudah berada di folder public
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    # Keamanan dasar
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # Kamera dan lokasi hanya untuk situs ini (dibutuhkan untuk absen selfie dan GPS)
+    Header always set Permissions-Policy "camera=(self), geolocation=(self), microphone=()"
+</IfModule>
