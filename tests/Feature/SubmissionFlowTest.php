@@ -154,9 +154,9 @@ class SubmissionFlowTest extends TestCase
         ]);
         $employee->update(['user_id' => $user->id]);
 
-        // 20 hari ke belakang, di luar batas 7 hari
+        // Lebih dari sebulan ke belakang, di luar batas pengajuan
         $this->actingAs($user)->post(route('pengajuan.correction'), [
-            'work_date' => '2026-11-20', 'type' => 'check_in', 'claimed_check_in' => '08:00', 'reason' => 'Lupa',
+            'work_date' => '2026-10-20', 'type' => 'check_in', 'claimed_check_in' => '08:00', 'reason' => 'Lupa',
         ])->assertSessionHasErrors('work_date');
 
         $this->assertSame(0, AttendanceCorrection::count());

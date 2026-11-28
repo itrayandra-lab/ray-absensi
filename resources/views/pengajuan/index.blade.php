@@ -30,7 +30,7 @@
             <section class="space-y-4" x-show="jenis === 'koreksi'" x-cloak>
                 <div>
                     <h3 class="text-base font-bold text-slate-900">Koreksi absen</h3>
-                    <p class="hint">Untuk absen yang lupa atau terlewat. Maksimal {{ $maxDays }} hari ke belakang.</p>
+                    <p class="hint">Untuk absen yang lupa atau terlewat. Bisa diajukan dari {{ now()->subMonths(config("attendance.submission_back_months"))->translatedFormat("d M Y") }} sampai hari ini.</p>
                 </div>
 
                 <form method="POST" action="{{ route('pengajuan.correction') }}" enctype="multipart/form-data" class="card space-y-4 p-4 sm:p-5">
@@ -39,7 +39,7 @@
                         <div class="col-span-2 sm:col-span-1">
                             <label class="label">Tanggal</label>
                             <input type="date" name="work_date" value="{{ old('work_date') }}" required class="input"
-                                min="{{ now()->subDays($maxDays)->toDateString() }}" max="{{ now()->subDay()->toDateString() }}">
+                                min="{{ $minDate }}" max="{{ now()->toDateString() }}">
                         </div>
                         <div class="col-span-2">
                             <label class="label">Yang dikoreksi</label>

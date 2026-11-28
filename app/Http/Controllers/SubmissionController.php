@@ -25,7 +25,7 @@ class SubmissionController extends Controller
             'corrections' => AttendanceCorrection::where('employee_id', $employee->id)->latest('work_date')->limit(20)->get(),
             'trips' => BusinessTrip::where('employee_id', $employee->id)->latest('start_date')->limit(20)->get(),
             'leaves' => LeaveRequest::where('employee_id', $employee->id)->latest('start_date')->limit(20)->get(),
-            'maxDays' => config('attendance.correction_max_days'),
+            'minDate' => now()->subMonths(config('attendance.submission_back_months'))->toDateString(),
             'leaveTypes' => LeaveRequest::TYPES,
         ]);
     }
@@ -33,18 +33,17 @@ class SubmissionController extends Controller
     public function storeCorrection(Request $request): RedirectResponse
     {
         $employee = $this->employeeOrFail($request);
-        $max = config('attendance.correction_max_days');
-        $today = now()->startOfDay();
+        $minDate = now()->subMonths(config('attendance.submission_back_months'))->startOfDay();
 
         $data = $request->validate([
-            'work_date' => ['required', 'date', 'before:today', 'after_or_equal:'.$today->copy()->subDays($max)->toDateString()],
+            'work_date' => ['required', 'date', 'before_or_equal:today', 'after_or_equal:'.$minDate->toDateString()],
             'type' => ['required', 'in:check_in,check_out,both'],
             'claimed_check_in' => ['nullable', 'date_format:H:i', 'required_if:type,check_in,both'],
             'claimed_check_out' => ['nullable', 'date_format:H:i', 'required_if:type,check_out,both'],
             'reason' => ['required', 'string', 'max:500'],
             'attachment' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,pdf'],
         ], [
-            'work_date.after_or_equal' => "Koreksi hanya bisa diajukan maksimal {$max} hari ke belakang.",
+            'work_date.after_or_equal' => "Pengajuan hanya bisa untuk tanggal dalam sebulan terakhir, sampai hari ini.",
             'work_date.before' => 'Koreksi untuk hari ini tidak perlu diajukan, lakukan absen biasa.',
         ]);
 
@@ -66,7 +65,7 @@ class SubmissionController extends Controller
         $employee = $this->employeeOrFail($request);
 
         $data = $request->validate([
-            'start_date' => ['required', 'date', 'after_or_equal:'.now()->subDays(7)->toDateString()],
+            'start_date' => ['required', 'date', 'after_or_equal:'.now()->subMonths(config('attendance.submission_back_months'))->toDateString()],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'destination' => ['required', 'string', 'max:150'],
             'reason' => ['nullable', 'string', 'max:500'],
@@ -83,7 +82,7 @@ class SubmissionController extends Controller
 
         $data = $request->validate([
             'type' => ['required', 'in:'.implode(',', array_keys(LeaveRequest::TYPES))],
-            'start_date' => ['required', 'date', 'after_or_equal:'.now()->subDays(7)->toDateString()],
+            'start_date' => ['required', 'date', 'after_or_equal:'.now()->subMonths(config('attendance.submission_back_months'))->toDateString()],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'reason' => ['nullable', 'string', 'max:500'],
             'attachment' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,pdf'],
