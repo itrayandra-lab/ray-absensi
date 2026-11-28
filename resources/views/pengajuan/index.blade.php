@@ -41,13 +41,16 @@
                             <input type="date" name="work_date" value="{{ old('work_date') }}" required class="input"
                                 min="{{ now()->subDays($maxDays)->toDateString() }}" max="{{ now()->subDay()->toDateString() }}">
                         </div>
-                        <div class="col-span-2 sm:col-span-1">
+                        <div class="col-span-2">
                             <label class="label">Yang dikoreksi</label>
-                            <select name="type" required class="input" x-model="t">
-                                <option value="check_in">Check-in saja</option>
-                                <option value="check_out">Check-out saja</option>
-                                <option value="both">Check-in dan check-out</option>
-                            </select>
+                            <div class="grid grid-cols-3 gap-2">
+                                @foreach (['check_in' => 'Masuk', 'check_out' => 'Pulang', 'both' => 'Keduanya'] as $value => $label)
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="type" value="{{ $value }}" x-model="t" required class="peer sr-only">
+                                        <span class="flex items-center justify-center rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-sm font-semibold text-slate-600 transition peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500/40">{{ $label }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
                         </div>
                         <div x-show="t !== 'check_out'">
                             <label class="label">Jam masuk</label>
@@ -64,7 +67,7 @@
                     </div>
                     <div>
                         <label class="label">Lampiran (opsional)</label>
-                        <input type="file" name="attachment" accept=".jpg,.jpeg,.png,.pdf" class="block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100">
+                        <x-file-picker name="attachment" accept=".jpg,.jpeg,.png,.pdf" hint="Belum ada file (JPG, PNG, atau PDF)" />
                     </div>
                     <button class="btn-primary w-full sm:w-auto">Kirim koreksi</button>
                 </form>
@@ -116,11 +119,14 @@
                     <div class="grid grid-cols-2 gap-3">
                         <div class="col-span-2">
                             <label class="label">Jenis</label>
-                            <select name="type" required class="input">
+                            <div class="grid grid-cols-3 gap-2">
                                 @foreach ($leaveTypes as $value => $label)
-                                    <option value="{{ $value }}" @selected(old('type') === $value)>{{ $label }}</option>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="type" value="{{ $value }}" @checked(old('type') === $value) required class="peer sr-only">
+                                        <span class="flex items-center justify-center rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-sm font-semibold text-slate-600 transition peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500/40">{{ $label }}</span>
+                                    </label>
                                 @endforeach
-                            </select>
+                            </div>
                         </div>
                         <div>
                             <label class="label">Mulai</label>
@@ -137,7 +143,7 @@
                     </div>
                     <div>
                         <label class="label">Surat dokter atau lampiran (opsional)</label>
-                        <input type="file" name="attachment" accept=".jpg,.jpeg,.png,.pdf" class="block w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100">
+                        <x-file-picker name="attachment" accept=".jpg,.jpeg,.png,.pdf" hint="Belum ada file (JPG, PNG, atau PDF)" />
                     </div>
                     <button class="btn-primary w-full sm:w-auto">Kirim pengajuan</button>
                 </form>

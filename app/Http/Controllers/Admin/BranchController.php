@@ -14,7 +14,7 @@ class BranchController extends Controller
     public function index(): View
     {
         return view('admin.branches.index', [
-            'branches' => Branch::with('company')->withCount('employees')->orderBy('name')->get(),
+            'branches' => Branch::with('companies')->withCount('employees')->orderBy('name')->get(),
         ]);
     }
 
@@ -28,19 +28,28 @@ class BranchController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        Branch::create($this->validated($request));
+        $data = $this->validated($request);
+
+        $branch = Branch::create($data['branch']);
+        $branch->companies()->sync($data['company_ids']);
 
         return redirect()->route('admin.branches.index')->with('status', 'Cabang berhasil ditambahkan.');
     }
 
     public function edit(Branch $branch): View
     {
-        return view('admin.branches.form', ['branch' => $branch, 'companies' => Company::orderBy('nama')->get()]);
+        return view('admin.branches.form', [
+            'branch' => $branch->load('companies'),
+            'companies' => Company::orderBy('nama')->get(),
+        ]);
     }
 
     public function update(Request $request, Branch $branch): RedirectResponse
     {
-        $branch->update($this->validated($request));
+        $data = $this->validated($request);
+
+        $branch->update($data['branch']);
+        $branch->companies()->sync($data['company_ids']);
 
         return redirect()->route('admin.branches.index')->with('status', 'Cabang berhasil diperbarui.');
     }
@@ -55,15 +64,25 @@ class BranchController extends Controller
         return redirect()->route('admin.branches.index')->with('status', 'Cabang dihapus.');
     }
 
+    /** @return array{branch: array, company_ids: array<int>} */
     private function validated(Request $request): array
     {
-        return $request->validate([
-            'company_id' => ['required', 'exists:companies,id'],
+        $data = $request->validate([
+            'company_ids' => ['required', 'array', 'min:1'],
+            'company_ids.*' => ['integer', 'exists:companies,id'],
             'name' => ['required', 'string', 'max:100'],
             'address' => ['nullable', 'string', 'max:255'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             'radius_meter' => ['required', 'integer', 'min:10', 'max:5000'],
+        ], [
+            'company_ids.required' => 'Pilih minimal satu perusahaan yang bisa absen di cabang ini.',
+            'company_ids.min' => 'Pilih minimal satu perusahaan yang bisa absen di cabang ini.',
         ]);
+
+        return [
+            'branch' => collect($data)->except('company_ids')->all(),
+            'company_ids' => array_values(array_unique(array_map('intval', $data['company_ids']))),
+        ];
     }
 }

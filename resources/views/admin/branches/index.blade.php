@@ -25,7 +25,7 @@
                     <tbody>
                         @forelse ($branches as $branch)
                             <tr>
-                                <td>{{ $branch->company?->nama ?? '-' }}</td>
+                                <td>{{ $branch->companies->pluck('nama')->implode(', ') ?: '-' }}</td>
                                 <td>{{ $branch->name }}<div class="text-xs text-slate-500">{{ $branch->address }}</div></td>
                                 <td>{{ $branch->latitude }}, {{ $branch->longitude }}</td>
                                 <td>{{ $branch->radius_meter }} m</td>

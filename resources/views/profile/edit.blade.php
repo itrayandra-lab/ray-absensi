@@ -1,29 +1,68 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="page-title">
-            {{ __('Profile') }}
-        </h2>
+        <h2 class="page-title">Profil</h2>
     </x-slot>
 
-    <div>
-        <div class="max-w-3xl space-y-6">
-            <div class="card p-5 sm:p-8">
-                <div class="max-w-xl">
-                    @include('profile.partials.update-profile-information-form')
-                </div>
-            </div>
+    @php
+        $rowClass = 'flex items-center gap-4 p-4 transition hover:bg-slate-50 active:bg-slate-100';
+        $iconClass = 'grid h-11 w-11 shrink-0 place-items-center rounded-2xl';
+    @endphp
 
-            <div class="card p-5 sm:p-8">
-                <div class="max-w-xl">
-                    @include('profile.partials.update-password-form')
-                </div>
+    <div class="mx-auto max-w-2xl space-y-5">
+        {{-- Kartu identitas --}}
+        <section class="-mx-4 flex items-center gap-4 bg-white px-5 py-6 sm:mx-0 sm:rounded-2xl sm:p-5 sm:shadow-sm sm:ring-1 sm:ring-slate-200/70">
+            <span class="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-xl font-bold text-white shadow-md shadow-indigo-500/30">{{ $initials }}</span>
+            <div class="min-w-0">
+                <h3 class="truncate text-lg font-bold text-slate-900">{{ $user->name }}</h3>
+                <p class="truncate text-sm text-slate-500">{{ $user->email }}</p>
+                <p class="text-xs text-slate-400">{{ $roleLabel }}{{ $employee ? ' · NIK '.$employee->employee_code : '' }}</p>
             </div>
+        </section>
 
-            <div class="card p-5 sm:p-8">
-                <div class="max-w-xl">
-                    @include('profile.partials.delete-user-form')
-                </div>
-            </div>
-        </div>
+        {{-- Daftar menu --}}
+        <section class="-mx-4 divide-y divide-slate-100 bg-white sm:mx-0 sm:overflow-hidden sm:rounded-2xl sm:shadow-sm sm:ring-1 sm:ring-slate-200/70">
+            <a href="{{ route('profile.account') }}" class="{{ $rowClass }}">
+                <span class="{{ $iconClass }} bg-indigo-50 text-indigo-600"><x-icon name="user" class="h-5 w-5" /></span>
+                <span class="min-w-0 flex-1">
+                    <span class="block font-semibold text-slate-900">Ubah profil</span>
+                    <span class="block text-sm text-slate-500">Nama dan email akun</span>
+                </span>
+                <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />
+            </a>
+
+            <a href="{{ route('profile.employee') }}" class="{{ $rowClass }}">
+                <span class="{{ $iconClass }} bg-sky-50 text-sky-600"><x-icon name="briefcase" class="h-5 w-5" /></span>
+                <span class="min-w-0 flex-1">
+                    <span class="block font-semibold text-slate-900">Data karyawan</span>
+                    <span class="block truncate text-sm text-slate-500">
+                        {{ $employee ? 'NIK, perusahaan, divisi, dan jadwal kerja' : 'Belum terhubung ke data karyawan' }}
+                    </span>
+                </span>
+                <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />
+            </a>
+
+            <a href="{{ route('profile.security') }}" class="{{ $rowClass }}">
+                <span class="{{ $iconClass }} bg-emerald-50 text-emerald-600"><x-icon name="lock" class="h-5 w-5" /></span>
+                <span class="min-w-0 flex-1">
+                    <span class="block font-semibold text-slate-900">Keamanan akun</span>
+                    <span class="block text-sm text-slate-500">Ganti password dan hapus akun</span>
+                </span>
+                <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />
+            </a>
+        </section>
+
+        {{-- Logout --}}
+        <section class="-mx-4 bg-white sm:mx-0 sm:overflow-hidden sm:rounded-2xl sm:shadow-sm sm:ring-1 sm:ring-slate-200/70">
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="{{ $rowClass }} w-full text-left">
+                    <span class="{{ $iconClass }} bg-rose-50 text-rose-600"><x-icon name="logout" class="h-5 w-5" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block font-semibold text-rose-600">Logout</span>
+                        <span class="block text-sm text-slate-500">Keluar dari akun ini</span>
+                    </span>
+                </button>
+            </form>
+        </section>
     </div>
 </x-app-layout>

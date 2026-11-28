@@ -14,14 +14,19 @@
                 @if ($branch->exists) @method('PUT') @endif
 
                 <div class="grid gap-4 sm:grid-cols-2">
-                    <div>
-                        <label class="label">Perusahaan (dari ERP)</label>
-                        <select name="company_id" required class="input">
-                            <option value="">— pilih perusahaan —</option>
+                    <div class="sm:col-span-2">
+                        <label class="label">Perusahaan yang bisa absen di cabang ini</label>
+                        <p class="hint mb-2">Karyawan dari perusahaan yang dipilih boleh absen di lokasi ini, tanpa perlu diizinkan satu per satu.</p>
+                        @php $selectedCompanies = array_map('intval', old('company_ids', $branch->companies->pluck('id')->all())); @endphp
+                        <div class="grid gap-2 sm:grid-cols-2">
                             @foreach ($companies as $company)
-                                <option value="{{ $company->id }}" @selected(old('company_id', $branch->company_id) == $company->id)>{{ $company->nama }}</option>
+                                <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
+                                    <input type="checkbox" name="company_ids[]" value="{{ $company->id }}" @checked(in_array($company->id, $selectedCompanies))
+                                        class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span>{{ $company->nama }}</span>
+                                </label>
                             @endforeach
-                        </select>
+                        </div>
                     </div>
                     <div>
                         <label class="label">Nama cabang / titik lokasi</label>

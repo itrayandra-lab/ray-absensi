@@ -134,7 +134,7 @@ class EmployeeController extends Controller
             'branches' => Branch::when($scope, fn ($q) => $q->where('id', $scope))->orderBy('name')->get(),
             'schedules' => WorkSchedule::with('days')->orderBy('name')->get(),
             'positions' => Position::orderBy('name')->get(),
-            'allBranches' => Branch::with('company')->orderBy('name')->get(),
+            'allBranches' => Branch::with('companies')->orderBy('name')->get(),
             'canSetPermittedBranches' => $scope === null,
         ];
     }

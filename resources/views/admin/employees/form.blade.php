@@ -112,7 +112,7 @@
                                 <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
                                     <input type="checkbox" name="permitted_branch_ids[]" value="{{ $b->id }}" @checked(in_array($b->id, array_map('intval', $permitted)))
                                         class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                    <span>{{ $b->name }} <span class="text-xs text-slate-500">· {{ $b->company?->nama ?? '-' }}</span></span>
+                                    <span>{{ $b->name }} <span class="text-xs text-slate-500">· {{ $b->companies->pluck("nama")->implode(", ") ?: "-" }}</span></span>
                                 </label>
                             @endforeach
                         </div>

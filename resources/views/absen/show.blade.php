@@ -6,7 +6,7 @@
         $out = $today?->check_out_at;
     @endphp
 
-    <div class="mx-auto max-w-md space-y-4" x-data="{ now: new Date(), preview: null, init() { setInterval(() => this.now = new Date(), 1000) } }">
+    <div class="mx-auto max-w-md space-y-4" x-data="{ now: new Date(), init() { setInterval(() => this.now = new Date(), 1000) } }">
         @if (session('status'))
             <div class="alert-success"><x-icon name="check" class="h-5 w-5 shrink-0 mt-px" /><span>{{ session('status') }}</span></div>
         @endif
@@ -64,19 +64,21 @@
             <input type="hidden" name="latitude" id="latitude">
             <input type="hidden" name="longitude" id="longitude">
 
-            <div>
+            {{-- Kamera langsung: tidak ada pilihan unggah dari galeri --}}
+            <div x-data="selfieCamera()" x-init="start()" class="space-y-3">
                 <label class="label">Foto selfie</label>
-                <label for="photo" class="group relative flex h-48 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-500 transition hover:border-indigo-400 hover:bg-indigo-50/50">
-                    <img x-show="preview" x-cloak :src="preview" alt="Pratinjau selfie" class="absolute inset-0 h-full w-full object-cover">
-                    <span x-show="!preview" class="flex flex-col items-center gap-2 text-center">
-                        <span class="grid h-12 w-12 place-items-center rounded-full bg-white text-indigo-600 shadow-sm"><x-icon name="camera" class="h-6 w-6" /></span>
-                        <span class="text-sm font-medium text-slate-700">Ketuk untuk ambil selfie</span>
-                        <span class="text-xs">Foto langsung dari kamera depan</span>
-                    </span>
-                    <input type="file" name="photo" id="photo" accept="image/*" capture="user" required class="sr-only"
-                        @change="compressSelfie($event.target).then(f => preview = f ? URL.createObjectURL(f) : null)">
-                </label>
-                <p class="hint" x-show="preview" x-cloak>Ketuk foto untuk mengambil ulang.</p>
+                <div class="relative aspect-[3/4] overflow-hidden rounded-2xl bg-slate-900">
+                    <video x-ref="video" x-show="!photo" autoplay playsinline muted class="h-full w-full object-cover -scale-x-100"></video>
+                    <img x-show="photo" x-cloak :src="photo" alt="Foto selfie" class="h-full w-full object-cover">
+                    <div x-show="starting" x-cloak class="absolute inset-0 grid place-items-center text-sm text-white">Menyiapkan kamera…</div>
+                    <div x-show="error" x-cloak class="absolute inset-0 grid place-items-center p-6 text-center text-sm text-white" x-text="error"></div>
+                </div>
+                <button type="button" x-show="!photo" x-cloak @click="capture()" :disabled="!ready" class="btn-primary w-full !py-3 disabled:opacity-40">
+                    <x-icon name="camera" class="h-5 w-5" /> Ambil foto
+                </button>
+                <button type="button" x-show="photo" x-cloak @click="retake()" class="btn-secondary w-full !py-3">Ambil ulang</button>
+                <input type="file" name="photo" id="photo" accept="image/jpeg" class="hidden" x-ref="input">
+                <p class="hint">Foto hanya bisa diambil langsung dari kamera.</p>
             </div>
 
             <div id="gps-box" class="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
@@ -94,32 +96,72 @@
     </div>
 
     <script>
-        /* Kecilkan foto kamera (bisa 5-10 MB) ke ~1280px JPEG agar upload cepat dan tidak ditolak server. */
-        async function compressSelfie(input) {
-            const file = input.files[0];
-            if (!file || !file.type.startsWith('image/')) return file;
-            try {
-                const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-                const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
-                const canvas = document.createElement('canvas');
-                canvas.width = Math.round(bmp.width * scale);
-                canvas.height = Math.round(bmp.height * scale);
-                canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-                const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.82));
-                if (!blob) return file;
-                const out = new File([blob], 'selfie.jpg', { type: 'image/jpeg' });
-                const dt = new DataTransfer();
-                dt.items.add(out);
-                input.files = dt.files;
-                return out;
-            } catch (e) {
-                return file;
-            }
+        /* Kamera langsung dari browser (getUserMedia). Hasil jepretan dimasukkan ke input file tersembunyi. */
+        function selfieCamera() {
+            return {
+                stream: null,
+                photo: null,
+                ready: false,
+                starting: false,
+                error: null,
+
+                async start() {
+                    this.error = null;
+                    this.starting = true;
+                    this.ready = false;
+                    try {
+                        this.stream = await navigator.mediaDevices.getUserMedia({
+                            video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } },
+                            audio: false,
+                        });
+                        this.$refs.video.srcObject = this.stream;
+                        await this.$refs.video.play();
+                        this.ready = true;
+                    } catch (e) {
+                        this.error = 'Kamera tidak bisa diakses. Izinkan akses kamera di browser, dan pastikan situs dibuka lewat HTTPS.';
+                    } finally {
+                        this.starting = false;
+                    }
+                },
+
+                capture() {
+                    const v = this.$refs.video;
+                    if (!v.videoWidth) return;
+                    const scale = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.round(v.videoWidth * scale);
+                    canvas.height = Math.round(v.videoHeight * scale);
+                    const ctx = canvas.getContext('2d');
+                    ctx.translate(canvas.width, 0); // sesuai tampilan cermin
+                    ctx.scale(-1, 1);
+                    ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+                    canvas.toBlob((blob) => {
+                        const dt = new DataTransfer();
+                        dt.items.add(new File([blob], 'selfie.jpg', { type: 'image/jpeg' }));
+                        this.$refs.input.files = dt.files;
+                        this.photo = URL.createObjectURL(blob);
+                        this.stop();
+                    }, 'image/jpeg', 0.85);
+                },
+
+                retake() {
+                    this.photo = null;
+                    this.$refs.input.value = '';
+                    this.start();
+                },
+
+                stop() {
+                    this.stream?.getTracks().forEach(t => t.stop());
+                    this.stream = null;
+                    this.ready = false;
+                },
+            };
         }
 
         (function () {
             const latInput = document.getElementById('latitude');
             const lngInput = document.getElementById('longitude');
+            const photoInput = document.getElementById('photo');
             const status = document.getElementById('gps-status');
             const dot = document.getElementById('gps-dot');
             const box = document.getElementById('gps-box');
@@ -148,6 +190,11 @@
             );
 
             form.addEventListener('submit', (e) => {
+                if (!photoInput.files.length) {
+                    e.preventDefault();
+                    setState('err', 'Ambil foto selfie dulu dengan kamera.');
+                    return;
+                }
                 if (!latInput.value || !lngInput.value) {
                     e.preventDefault();
                     setState('err', 'Lokasi GPS belum terbaca. Tunggu atau izinkan akses lokasi lalu coba lagi.');

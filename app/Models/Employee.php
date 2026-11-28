@@ -67,10 +67,22 @@ class Employee extends Model
         return $this->belongsToMany(Branch::class, 'employee_branch_access');
     }
 
-    /** Semua cabang tempat karyawan boleh absen: cabang utama + lokasi izin. */
+    /**
+     * Semua cabang tempat karyawan boleh absen:
+     * - cabang utama,
+     * - cabang yang menerima perusahaan karyawan (sesuai akses perusahaan),
+     * - lokasi izin tambahan yang diatur manual.
+     */
     public function allowedBranches(): Collection
     {
         $branches = $this->permittedBranches()->get();
+
+        if ($this->company_id) {
+            $branches = $branches->merge(
+                Branch::whereHas('companies', fn ($q) => $q->where('companies.id', $this->company_id))->get()
+            );
+        }
+
         if ($this->branch) {
             $branches->push($this->branch);
         }

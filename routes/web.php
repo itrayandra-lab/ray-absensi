@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\EmployeeController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\WorkScheduleController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceHistoryController;
 use App\Http\Controllers\ProfileController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -23,6 +24,7 @@ Route::middleware('auth')->group(function () {
 
     // Absen karyawan
     Route::get('/absen', [AttendanceController::class, 'show'])->name('absen.show');
+    Route::get('/riwayat', [AttendanceHistoryController::class, 'index'])->name('riwayat.index');
     Route::post('/absen/check-in', [AttendanceController::class, 'checkIn'])->name('absen.check-in');
     Route::post('/absen/check-out', [AttendanceController::class, 'checkOut'])->name('absen.check-out');
 
@@ -33,6 +35,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/pengajuan/cuti', [SubmissionController::class, 'storeLeave'])->name('pengajuan.leave');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::get('/profile/akun', [ProfileController::class, 'account'])->name('profile.account');
+    Route::get('/profile/karyawan', [ProfileController::class, 'employee'])->name('profile.employee');
+    Route::get('/profile/keamanan', [ProfileController::class, 'security'])->name('profile.security');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });

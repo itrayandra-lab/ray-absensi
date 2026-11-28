@@ -78,7 +78,8 @@ class AttendanceController extends Controller
         return $request->validate([
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
-            'photo' => ['required', 'image', 'max:5120'],
+            // Hanya hasil jepretan kamera (JPEG dari browser), bukan file dari galeri
+            'photo' => ['required', 'file', 'mimes:jpeg,jpg', 'max:5120'],
         ], [
             'latitude.required' => 'Lokasi GPS belum terbaca. Izinkan akses lokasi lalu coba lagi.',
             'longitude.required' => 'Lokasi GPS belum terbaca. Izinkan akses lokasi lalu coba lagi.',

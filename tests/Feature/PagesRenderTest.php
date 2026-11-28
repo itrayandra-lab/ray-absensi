@@ -18,7 +18,8 @@ class PagesRenderTest extends TestCase
     public function test_pages_render_for_each_role(): void
     {
         $c = Company::create(['code' => 'A', 'nama' => 'PT A']);
-        $b = Branch::create(['company_id' => $c->id, 'name' => 'Kantor', 'latitude' => -6.2, 'longitude' => 106.8, 'radius_meter' => 100]);
+        $b = Branch::create(['name' => 'Kantor', 'latitude' => -6.2, 'longitude' => 106.8, 'radius_meter' => 100]);
+        $b->companies()->sync([$c->id]);
         $s = WorkSchedule::withDays(['name' => 'Pabrik', 'late_tolerance_minutes' => 0], [1, 2, 3, 4, 5], '08:00', '17:00');
         $emp = Employee::create(['employee_code' => 'E1', 'name' => 'Budi', 'company_id' => $c->id, 'status' => 'Active', 'branch_id' => $b->id, 'work_schedule_id' => $s->id]);
         $eu = User::create(['name' => 'Budi Santoso', 'email' => 'e@t.id', 'password' => 'password', 'role' => User::ROLE_EMPLOYEE, 'branch_id' => $b->id]);

@@ -6,11 +6,8 @@
 
 <div class="flex h-full flex-col bg-white">
     {{-- Brand --}}
-    <a href="{{ route('dashboard') }}" class="flex items-center gap-3 px-5 h-16 shrink-0">
-        <span class="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/30">
-            <x-icon name="clock" class="h-5 w-5" />
-        </span>
-        <span class="text-base font-bold tracking-tight text-slate-900">Ray<span class="text-indigo-600">Attendance</span></span>
+    <a href="{{ route('dashboard') }}" class="flex items-center px-5 h-16 shrink-0">
+        <img src="{{ asset('brand/logo.png') }}" alt="Humora" class="h-9 w-auto">
     </a>
 
     {{-- Menu --}}

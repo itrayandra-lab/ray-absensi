@@ -6,7 +6,9 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="theme-color" content="#4f46e5">
 
-        <title>{{ config('app.name', 'Ray-Attendance') }}</title>
+        <title>{{ config('app.name', 'Humora') }}</title>
+        <link rel="icon" type="image/png" href="{{ asset('brand/favicon.png') }}">
+        <link rel="apple-touch-icon" href="{{ asset('brand/favicon.png') }}">
 
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800&display=swap" rel="stylesheet" />
@@ -19,18 +21,17 @@
             <div class="pointer-events-none absolute -bottom-32 -right-24 h-96 w-96 rounded-full bg-fuchsia-400/20 blur-3xl"></div>
 
             <div class="relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
-                <a href="/" class="mb-6 flex flex-col items-center gap-3 text-white">
-                    <span class="grid h-14 w-14 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/30 backdrop-blur">
-                        <x-icon name="clock" class="h-7 w-7" />
+                <a href="/" class="mb-6 flex flex-col items-center">
+                    <span class="rounded-2xl bg-white px-5 py-3 shadow-xl shadow-indigo-950/30">
+                        <img src="{{ asset('brand/logo.png') }}" alt="Humora" class="h-12 w-auto">
                     </span>
-                    <span class="text-2xl font-extrabold tracking-tight">Ray-Attendance</span>
                 </a>
 
                 <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl shadow-indigo-950/30 sm:p-8">
                     {{ $slot }}
                 </div>
 
-                <p class="mt-6 text-xs text-white/70">&copy; {{ date('Y') }} Ray-Attendance</p>
+                <p class="mt-6 text-xs text-white/70">Hak cipta &copy; {{ date('Y') }} raymaizing · Humora</p>
             </div>
         </div>
     </body>
