@@ -94,7 +94,7 @@ class ProfileController extends Controller
 
         $accountRows = [
             ['Nama akun', $u->name],
-            ['Email login', $u->email],
+            ['Email login', $u->email ?? '-'],
             ['Peran', $roleLabels[$u->role] ?? $u->role],
             ['Cabang admin', $u->branch?->name ?? '-'],
             ['Terdaftar sejak', $u->created_at?->translatedFormat('d F Y') ?? '-'],

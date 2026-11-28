@@ -1,10 +1,8 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h2 class="page-title">Attendance</h2>
-                <p class="text-sm text-slate-500">Rekap absensi {{ $employee->name }}</p>
-            </div>
+        <div>
+            <h2 class="page-title">Attendance</h2>
+            <p class="text-sm text-slate-500">Rekap absensi {{ $employee->name }}</p>
         </div>
     </x-slot>
 
@@ -17,17 +15,18 @@
             'rose' => 'bg-rose-50 text-rose-700',
             'slate' => 'bg-slate-100 text-slate-500',
         ];
+        $params = fn (array $extra = []) => array_merge(['month' => $month->format('Y-m'), 'filter' => $filter], $extra);
     @endphp
 
     <div class="mx-auto max-w-2xl space-y-5">
         {{-- Pilih bulan --}}
         <div class="card flex items-center justify-between p-3">
-            <a href="{{ route('riwayat.index', ['month' => $prevMonth]) }}" class="btn-secondary !px-3 !py-2">‹ Sebelumnya</a>
+            <a href="{{ route('riwayat.index', ['month' => $prevMonth, 'filter' => $filter]) }}" class="btn-secondary !px-3 !py-2">‹ Sebelumnya</a>
             <span class="font-semibold text-slate-900">{{ $month->translatedFormat('F Y') }}</span>
             @if ($isCurrentMonth)
                 <span class="w-28 text-right text-xs text-slate-400">Bulan ini</span>
             @else
-                <a href="{{ route('riwayat.index', ['month' => $nextMonth]) }}" class="btn-secondary !px-3 !py-2">Berikutnya ›</a>
+                <a href="{{ route('riwayat.index', ['month' => $nextMonth, 'filter' => $filter]) }}" class="btn-secondary !px-3 !py-2">Berikutnya ›</a>
             @endif
         </div>
 
@@ -38,7 +37,7 @@
                 'terlambat' => ['Terlambat', 'text-amber-600'],
                 'dinas' => ['Dinas', 'text-sky-600'],
                 'izin' => ['Izin/Cuti', 'text-violet-600'],
-                'alpha' => ['Alpha', 'text-rose-600'],
+                'tanpa' => ['Tanpa absen', 'text-rose-600'],
             ] as $key => [$label, $color])
                 <div class="card p-4 text-center">
                     <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $label }}</p>
@@ -46,6 +45,16 @@
                 </div>
             @endforeach
         </section>
+
+        {{-- Filter --}}
+        <div class="grid grid-cols-3 gap-1 rounded-2xl bg-slate-200/70 p-1">
+            @foreach ($filters as $key => $label)
+                <a href="{{ route('riwayat.index', $params(['filter' => $key])) }}"
+                    class="rounded-xl px-2 py-2 text-center text-xs font-semibold transition sm:text-sm {{ $filter === $key ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
 
         {{-- Daftar per hari --}}
         <section class="card divide-y divide-slate-100 overflow-hidden">
@@ -64,7 +73,7 @@
                             @endif
                         </div>
                         <p class="mt-1 text-xs text-slate-500">
-                            @if ($day['in'] || $day['out'])
+                            @if ($day['hasPunch'])
                                 Masuk <span class="font-mono font-medium text-slate-700">{{ $day['in'] ?? '--:--' }}</span>
                                 · Pulang <span class="font-mono font-medium text-slate-700">{{ $day['out'] ?? '--:--' }}</span>
                             @elseif ($day['hours'])
@@ -74,7 +83,13 @@
                     </div>
                 </div>
             @empty
-                <p class="p-6 text-center text-sm text-slate-500">Belum ada data untuk bulan ini.</p>
+                <p class="p-6 text-center text-sm text-slate-500">
+                    @if ($filter === 'tanpa')
+                        Tidak ada hari tanpa absen di bulan ini.
+                    @else
+                        Belum ada absen di bulan ini.
+                    @endif
+                </p>
             @endforelse
         </section>
     </div>

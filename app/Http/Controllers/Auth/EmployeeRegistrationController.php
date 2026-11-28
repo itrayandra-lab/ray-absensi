@@ -28,13 +28,12 @@ class EmployeeRegistrationController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // Login memakai NIK karyawan, jadi tidak perlu email
         $data = $request->validate([
             'employee_id' => ['required', 'integer', 'exists:employees,id'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
             'employee_id.required' => 'Pilih nama Anda dari daftar.',
-            'email.unique' => 'Email ini sudah dipakai akun lain.',
             'password.confirmed' => 'Konfirmasi password tidak sama.',
         ]);
 
@@ -52,16 +51,9 @@ class EmployeeRegistrationController extends Controller
                     'employee_id' => 'Status karyawan ini tidak aktif. Hubungi HR.',
                 ]);
             }
-            // Jika HR sudah mencatat email untuk karyawan ini, email login harus sama
-            if ($employee->email && strcasecmp(trim($employee->email), trim($data['email'])) !== 0) {
-                throw ValidationException::withMessages([
-                    'email' => 'Gunakan email yang didaftarkan HR untuk karyawan ini.',
-                ]);
-            }
-
             $user = User::create([
                 'name' => $employee->name,
-                'email' => $data['email'],
+                'email' => null,
                 'password' => Hash::make($data['password']),
                 'role' => User::ROLE_EMPLOYEE,
                 'branch_id' => null,

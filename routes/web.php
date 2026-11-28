@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AttendanceLogController;
 use App\Http\Controllers\Admin\AttendanceReviewController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\CompanyController;
@@ -64,6 +65,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:'.User::ROLE_S
 
     // Review absensi & rekap
     Route::get('attendances', [AttendanceReviewController::class, 'index'])->name('attendances.index');
+    Route::get('logs', [AttendanceLogController::class, 'index'])->name('logs.index');
+    Route::middleware('role:'.User::ROLE_SUPER_ADMIN)->group(function () {
+        Route::get('logs/{attendance}/edit', [AttendanceLogController::class, 'edit'])->name('logs.edit');
+        Route::put('logs/{attendance}', [AttendanceLogController::class, 'update'])->name('logs.update');
+    });
     Route::post('attendances/{attendance}/review', [AttendanceReviewController::class, 'review'])->name('attendances.review');
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');

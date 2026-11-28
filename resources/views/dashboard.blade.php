@@ -12,6 +12,7 @@
     if ($user->isAdmin()) {
         $groups['Absensi'][] = ['route' => 'admin.pengajuan.index', 'icon' => 'clipboard', 'color' => 'amber', 'title' => 'Persetujuan Pengajuan', 'desc' => 'Koreksi absen, dinas, dan izin/cuti/sakit'];
         $groups['Absensi'][] = ['route' => 'admin.attendances.index', 'icon' => 'clipboard', 'color' => 'amber', 'title' => 'Review Absensi', 'desc' => 'Approval absen di luar radius dan lupa check-out'];
+        $groups['Absensi'][] = ['route' => 'admin.logs.index', 'icon' => 'clock', 'color' => 'indigo', 'title' => 'Log Absensi', 'desc' => 'Catatan absen semua karyawan, jam masuk dan pulang'];
         $groups['Absensi'][] = ['route' => 'admin.reports.index', 'icon' => 'chart', 'color' => 'emerald', 'title' => 'Rekap Bulanan', 'desc' => 'Rekap per karyawan dan export Excel'];
         $groups['Data & Pengaturan'][] = ['route' => 'admin.employees.index', 'icon' => 'users', 'color' => 'sky', 'title' => 'Karyawan', 'desc' => 'Data karyawan, cabang absen, dan jam kerja'];
     }

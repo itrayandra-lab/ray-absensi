@@ -22,46 +22,64 @@ class EmployeeRegistrationTest extends TestCase
 
         $company = Company::create(['code' => 'AAA', 'nama' => 'PT A']);
         $branch = Branch::create(['name' => 'Kantor', 'latitude' => -6.2, 'longitude' => 106.8, 'radius_meter' => 100]);
+        $branch->companies()->sync([$company->id]);
         $schedule = WorkSchedule::withDays(['name' => 'Pabrik', 'late_tolerance_minutes' => 0], [1, 2, 3, 4, 5], '08:00', '17:00');
 
         $this->employee = Employee::create([
             'employee_code' => '20033', 'name' => 'Iman Cangga', 'company_id' => $company->id, 'status' => 'Active',
-            'branch_id' => $branch->id, 'work_schedule_id' => $schedule->id,
+            'work_schedule_id' => $schedule->id,
         ]);
     }
 
-    public function test_registration_form_lists_employees_without_account(): void
+    public function test_registration_form_lists_employees_and_has_no_email_field(): void
     {
-        $this->get(route('register'))->assertOk()->assertSee('Iman Cangga');
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('Iman Cangga')
+            ->assertSee('20033')
+            ->assertDontSee('name="email"', false);
     }
 
-    public function test_employee_can_register_by_choosing_name_and_creating_login(): void
+    public function test_employee_registers_by_choosing_name_without_email(): void
     {
         $this->post(route('register.store'), [
             'employee_id' => $this->employee->id,
-            'email' => 'iman@test.id',
             'password' => 'rahasia123',
             'password_confirmation' => 'rahasia123',
         ])->assertRedirect(route('dashboard'));
 
-        $user = User::where('email', 'iman@test.id')->firstOrFail();
+        $user = User::whereHas('employee', fn ($q) => $q->where('employee_code', '20033'))->firstOrFail();
+        $this->assertNull($user->email);
         $this->assertSame(User::ROLE_EMPLOYEE, $user->role);
-        $this->assertSame($user->id, $this->employee->fresh()->user_id);
         $this->assertAuthenticatedAs($user);
     }
 
-    public function test_email_must_match_the_one_recorded_by_hr(): void
+    public function test_registered_employee_can_login_with_nik(): void
     {
-        $this->employee->update(['email' => 'hr@perusahaan.id']);
-
         $this->post(route('register.store'), [
             'employee_id' => $this->employee->id,
-            'email' => 'orang-lain@test.id',
             'password' => 'rahasia123',
             'password_confirmation' => 'rahasia123',
-        ])->assertSessionHasErrors('email');
+        ]);
+        auth()->logout();
 
-        $this->assertDatabaseCount('users', 0);
+        $this->post('/login', ['login' => '20033', 'password' => 'rahasia123'])
+            ->assertRedirect();
+        $this->assertAuthenticated();
+    }
+
+    public function test_login_with_wrong_password_is_rejected(): void
+    {
+        $this->post(route('register.store'), [
+            'employee_id' => $this->employee->id,
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ]);
+        auth()->logout();
+
+        $this->post('/login', ['login' => '20033', 'password' => 'salah-banget'])
+            ->assertSessionHasErrors('login');
+        $this->assertGuest();
     }
 
     public function test_name_that_already_has_account_cannot_be_claimed_again(): void
@@ -71,23 +89,10 @@ class EmployeeRegistrationTest extends TestCase
 
         $this->post(route('register.store'), [
             'employee_id' => $this->employee->id,
-            'email' => 'iman@test.id',
             'password' => 'rahasia123',
             'password_confirmation' => 'rahasia123',
         ])->assertSessionHasErrors('employee_id');
 
         $this->assertDatabaseCount('users', 1);
-    }
-
-    public function test_duplicate_email_is_rejected(): void
-    {
-        User::create(['name' => 'Lain', 'email' => 'iman@test.id', 'password' => 'password', 'role' => User::ROLE_EMPLOYEE]);
-
-        $this->post(route('register.store'), [
-            'employee_id' => $this->employee->id,
-            'email' => 'iman@test.id',
-            'password' => 'rahasia123',
-            'password_confirmation' => 'rahasia123',
-        ])->assertSessionHasErrors('email');
     }
 }

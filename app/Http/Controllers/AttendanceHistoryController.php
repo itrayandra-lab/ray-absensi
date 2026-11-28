@@ -14,6 +14,13 @@ use Illuminate\View\View;
 /** Rekapan absensi pribadi karyawan per bulan (menu Attendance). */
 class AttendanceHistoryController extends Controller
 {
+    /** absen: hanya hari yang ada jam masuk/pulang (default). tanpa: hari tanpa absen. semua: semua hari. */
+    private const FILTERS = [
+        'absen' => 'Hari absen',
+        'tanpa' => 'Tanpa absen',
+        'semua' => 'Semua hari',
+    ];
+
     public function index(Request $request): View|RedirectResponse
     {
         $employee = $request->user()->employee;
@@ -24,17 +31,21 @@ class AttendanceHistoryController extends Controller
         $month = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('month'))
             ? $request->query('month')
             : now()->format('Y-m');
+        $filter = array_key_exists($request->query('filter'), self::FILTERS) ? $request->query('filter') : 'absen';
+
         $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
         $end = $start->copy()->endOfMonth();
         $today = now()->startOfDay();
         $last = $end->lt($today) ? $end : $today;
 
         $records = Attendance::where('employee_id', $employee->id)
-            ->whereBetween('work_date', [$start->toDateString(), $end->toDateString()])
+            ->whereDate('work_date', '>=', $start->toDateString())
+            ->whereDate('work_date', '<=', $end->toDateString())
             ->get()
             ->keyBy(fn ($a) => $a->work_date->toDateString());
 
-        $holidays = Holiday::whereBetween('date', [$start->toDateString(), $end->toDateString()])
+        $holidays = Holiday::whereDate('date', '>=', $start->toDateString())
+            ->whereDate('date', '<=', $end->toDateString())
             ->forBranch($employee->homeBranch()?->id)
             ->get()
             ->keyBy(fn ($h) => $h->date->toDateString());
@@ -49,7 +60,7 @@ class AttendanceHistoryController extends Controller
 
         $schedule = $employee->workSchedule;
         $days = [];
-        $summary = ['hadir' => 0, 'terlambat' => 0, 'dinas' => 0, 'izin' => 0, 'alpha' => 0];
+        $summary = ['hadir' => 0, 'terlambat' => 0, 'dinas' => 0, 'izin' => 0, 'tanpa' => 0];
 
         // Terbaru di atas
         for ($d = $last->copy(); $d->gte($start); $d->subDay()) {
@@ -59,17 +70,18 @@ class AttendanceHistoryController extends Controller
             $rule = $schedule?->dayRule($d->dayOfWeekIso);
             $trip = $trips->first(fn ($t) => $t->coversDate($d));
             $leave = $leaves->first(fn ($l) => $l->coversDate($d));
+            $hasPunch = (bool) ($record?->check_in_at || $record?->check_out_at);
 
             [$label, $tone] = match (true) {
-                (bool) $record?->check_in_at && $record->status === Attendance::STATUS_LATE => ['Terlambat', 'amber'],
-                (bool) $record?->check_in_at && $record->status === Attendance::STATUS_DINAS => ['Dinas', 'sky'],
-                (bool) $record?->check_in_at => ['Tepat waktu', 'emerald'],
+                $hasPunch && $record->status === Attendance::STATUS_LATE => ['Terlambat', 'amber'],
+                $hasPunch && $record->status === Attendance::STATUS_DINAS => ['Dinas', 'sky'],
+                $hasPunch => ['Tepat waktu', 'emerald'],
                 (bool) $holiday => ['Libur · '.$holiday->name, 'slate'],
                 (bool) $trip => ['Dinas', 'sky'],
                 (bool) $leave => [LeaveRequest::TYPES[$leave->type] ?? 'Izin', 'violet'],
                 ! $rule => ['Libur', 'slate'],
                 $d->isSameDay($today) => ['Belum absen', 'amber'],
-                default => ['Alpha', 'rose'],
+                default => ['Tidak absen', 'rose'],
             };
 
             if ($record?->check_in_at) {
@@ -85,10 +97,11 @@ class AttendanceHistoryController extends Controller
             } elseif ($leave) {
                 $summary['izin']++;
             } elseif ($rule && ! $holiday && ! $d->isSameDay($today)) {
-                $summary['alpha']++;
+                $summary['tanpa']++;
             }
 
-            $days[] = [
+            $isNoPunch = ! $hasPunch && ! $holiday && ! $trip && ! $leave && $rule && ! $d->isSameDay($today);
+            $row = [
                 'date' => $d->copy(),
                 'label' => $label,
                 'tone' => $tone,
@@ -96,12 +109,25 @@ class AttendanceHistoryController extends Controller
                 'out' => $record?->check_out_at?->format('H:i'),
                 'pending' => $record?->approval_status === Attendance::APPROVAL_PENDING,
                 'hours' => $rule ? substr($rule->start_time, 0, 5).'–'.substr($rule->end_time, 0, 5) : null,
+                'noPunch' => $isNoPunch,
+                'hasPunch' => $hasPunch,
             ];
+
+            $keep = match ($filter) {
+                'absen' => $hasPunch,
+                'tanpa' => $isNoPunch,
+                default => true,
+            };
+            if ($keep) {
+                $days[] = $row;
+            }
         }
 
         return view('riwayat.index', [
             'employee' => $employee,
             'month' => $start,
+            'filter' => $filter,
+            'filters' => self::FILTERS,
             'days' => $days,
             'summary' => $summary,
             'prevMonth' => $start->copy()->subMonth()->format('Y-m'),

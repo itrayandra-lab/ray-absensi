@@ -22,6 +22,7 @@ class Attendance extends Model
         'check_in_at', 'check_in_latitude', 'check_in_longitude', 'check_in_distance_m', 'check_in_photo_path',
         'check_out_at', 'check_out_latitude', 'check_out_longitude', 'check_out_distance_m', 'check_out_photo_path',
         'status', 'flag_out_of_radius', 'flag_missing_checkout', 'approval_status', 'approval_note',
+        'edited_by', 'edited_at', 'edit_reason',
     ];
 
     protected function casts(): array
@@ -36,6 +37,7 @@ class Attendance extends Model
             'check_out_longitude' => 'float',
             'flag_out_of_radius' => 'boolean',
             'flag_missing_checkout' => 'boolean',
+            'edited_at' => 'datetime',
         ];
     }
 
@@ -47,5 +49,11 @@ class Attendance extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    /** Super admin yang terakhir mengubah log ini secara manual. */
+    public function editor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'edited_by');
     }
 }

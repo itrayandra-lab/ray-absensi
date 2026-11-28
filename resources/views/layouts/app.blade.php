@@ -39,8 +39,8 @@
 
             <div class="lg:pl-64">
                 {{-- Top bar mobile --}}
-                <header class="sticky top-0 z-20 flex h-14 items-center border-b border-slate-200/70 bg-white/80 px-4 backdrop-blur lg:hidden">
-                    <img src="{{ asset('brand/logo.png') }}" alt="Humora" class="h-7 w-auto">
+                <header class="sticky top-0 z-20 flex h-16 items-center border-b border-slate-200/70 bg-white/80 px-4 backdrop-blur lg:hidden">
+                    <img src="{{ asset('brand/logo.png') }}" alt="Humora" class="h-11 w-auto">
                 </header>
 
                 <main class="mx-auto max-w-7xl px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">

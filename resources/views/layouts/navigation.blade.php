@@ -7,7 +7,7 @@
 <div class="flex h-full flex-col bg-white">
     {{-- Brand --}}
     <a href="{{ route('dashboard') }}" class="flex items-center px-5 h-16 shrink-0">
-        <img src="{{ asset('brand/logo.png') }}" alt="Humora" class="h-9 w-auto">
+        <img src="{{ asset('brand/logo.png') }}" alt="Humora" class="h-12 w-auto">
     </a>
 
     {{-- Menu --}}
@@ -23,6 +23,7 @@
             <div class="nav-section">Absensi</div>
             <x-nav-item :href="route('admin.attendances.index', ['filter' => 'pending'])" icon="clipboard" :active="request()->routeIs('admin.attendances.*')" :badge="$pendingAttendance ?? 0">Review Absensi</x-nav-item>
             <x-nav-item :href="route('admin.pengajuan.index')" icon="inbox" :active="request()->routeIs('admin.pengajuan.*')" :badge="$pendingSubmissions ?? 0">Persetujuan</x-nav-item>
+            <x-nav-item :href="route('admin.logs.index')" icon="clock" :active="request()->routeIs('admin.logs.*')">Log Absensi</x-nav-item>
             <x-nav-item :href="route('admin.reports.index')" icon="chart" :active="request()->routeIs('admin.reports.*')">Rekap Bulanan</x-nav-item>
 
             <div class="nav-section">Data</div>

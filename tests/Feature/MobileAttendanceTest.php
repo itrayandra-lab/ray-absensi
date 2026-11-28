@@ -53,7 +53,13 @@ class MobileAttendanceTest extends TestCase
             ->assertOk()
             ->assertSee('Attendance')
             ->assertSee('Terlambat')
-            ->assertSee('Alpha');
+            ->assertDontSee('Alpha')
+            ->assertDontSee('Tidak absen');
+
+        // Filter "Tanpa absen" menampilkan hari yang kosong, bukan sebagai Alpha
+        $this->actingAs($this->user)->get(route('riwayat.index', ['month' => '2026-11', 'filter' => 'tanpa']))
+            ->assertOk()
+            ->assertSee('Tidak absen');
     }
 
     public function test_bottom_navigation_is_rendered_with_four_menus(): void

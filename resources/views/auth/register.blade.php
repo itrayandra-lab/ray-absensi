@@ -83,14 +83,19 @@
             </div>
 
             <p class="mt-1 text-xs text-slate-500">Hanya karyawan yang sudah didaftarkan HR dan belum punya akun.</p>
+
+            <div class="mt-4">
+                <x-input-label for="nik" value="NIK (login Anda)" />
+                <input id="nik" type="text" readonly tabindex="-1"
+                    :value="selected ? selected.code : ''"
+                    placeholder="Terisi otomatis setelah memilih nama"
+                    class="block w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 font-mono text-sm text-slate-700">
+                <p class="mt-1 text-xs text-slate-500">Gunakan NIK ini untuk login.</p>
+            </div>
             <x-input-error :messages="$errors->get('employee_id')" class="mt-1.5" />
         </div>
 
         <div>
-            <x-input-label for="email" value="Email login" />
-            <x-text-input id="email" class="!py-3" type="email" name="email" :value="old('email')" required autocomplete="email" placeholder="nama@perusahaan.com" />
-            <p class="mt-1 text-xs text-slate-500">Jika HR sudah mencatat email Anda, gunakan email yang sama.</p>
-            <x-input-error :messages="$errors->get('email')" class="mt-1.5" />
         </div>
 
         <div>
