@@ -46,7 +46,7 @@ class EmployeeRegistrationTest extends TestCase
             'employee_id' => $this->employee->id,
             'password' => 'rahasia123',
             'password_confirmation' => 'rahasia123',
-        ])->assertRedirect(route('dashboard'));
+        ])->assertRedirect(route('home'));
 
         $user = User::whereHas('employee', fn ($q) => $q->where('employee_code', '20033'))->firstOrFail();
         $this->assertNull($user->email);
@@ -54,7 +54,7 @@ class EmployeeRegistrationTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
-    public function test_registered_employee_can_login_with_nik(): void
+    public function test_registered_employee_can_login_with_employee_id(): void
     {
         $this->post(route('register.store'), [
             'employee_id' => $this->employee->id,

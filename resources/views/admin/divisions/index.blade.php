@@ -10,7 +10,9 @@
         <div class="max-w-3xl space-y-4">
             @include('admin.partials.flash')
 
-            <div class="card overflow-x-auto">
+            @include('admin.partials.list-toolbar', ['placeholder' => 'Cari nama atau kode divisi'])
+
+<div class="card overflow-x-auto">
                 <table class="table-modern">
                     <thead>
                         <tr>
@@ -39,6 +41,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                @include('admin.partials.list-footer', ['rows' => $divisions])
             </div>
         </div>
     </div>

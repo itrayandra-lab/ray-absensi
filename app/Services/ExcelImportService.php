@@ -120,31 +120,31 @@ class ExcelImportService
                 continue;
             }
             if ($code === '' || $name === '') {
-                $this->warn("Baris dilewati, NIK atau nama kosong: '{$code}' '{$name}'.");
+                $this->warn("Baris dilewati, ID karyawan atau nama kosong: '{$code}' '{$name}'.");
                 continue;
             }
             if (isset($seen[$code])) {
-                $this->warn("NIK {$code} ({$name}) duplikat di Excel, baris kedua dilewati.");
+                $this->warn("ID karyawan {$code} ({$name}) duplikat di Excel, baris kedua dilewati.");
                 continue;
             }
             $seen[$code] = true;
 
             $company = $companyName !== '' ? Company::whereRaw('LOWER(TRIM(nama)) = ?', [mb_strtolower($companyName)])->first() : null;
             if (! $company) {
-                $this->warn("NIK {$code} ({$name}): perusahaan '{$companyName}' tidak ditemukan, dikosongkan.");
+                $this->warn("ID karyawan {$code} ({$name}): perusahaan '{$companyName}' tidak ditemukan, dikosongkan.");
             }
 
             $division = $this->resolveDivision($divisionName);
 
             $scheduleId = $schedules[$shift] ?? null;
             if ($shift === '') {
-                $this->warn("NIK {$code} ({$name}): shift kosong.");
+                $this->warn("ID karyawan {$code} ({$name}): shift kosong.");
             } elseif (! $scheduleId) {
-                $this->warn("NIK {$code} ({$name}): shift '{$shift}' tidak ada di sheet jam kerja.");
+                $this->warn("ID karyawan {$code} ({$name}): shift '{$shift}' tidak ada di sheet jam kerja.");
             }
 
             if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $this->warn("NIK {$code} ({$name}): email '{$email}' tidak valid, dikosongkan.");
+                $this->warn("ID karyawan {$code} ({$name}): email '{$email}' tidak valid, dikosongkan.");
                 $email = '';
             }
 

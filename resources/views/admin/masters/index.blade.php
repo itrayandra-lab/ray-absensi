@@ -10,7 +10,9 @@
         <div class="max-w-3xl space-y-4">
             @include('admin.partials.flash')
 
-            <div class="card overflow-x-auto">
+            @include('admin.partials.list-toolbar', ['placeholder' => 'Cari nama '.strtolower($title)])
+
+<div class="card overflow-x-auto">
                 <table class="table-modern">
                     <thead>
                         <tr>
@@ -37,6 +39,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                @include('admin.partials.list-footer', ['rows' => $items])
             </div>
         </div>
     </div>

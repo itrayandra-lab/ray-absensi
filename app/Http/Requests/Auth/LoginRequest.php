@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Login memakai email atau NIK karyawan.
+ * Login memakai email atau ID karyawan.
  */
 class LoginRequest extends FormRequest
 {
@@ -25,7 +25,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // 'login' (email atau NIK); 'email' tetap diterima untuk kompatibilitas
+            // 'login' (email atau ID karyawan); 'email' tetap diterima untuk kompatibilitas
             'login' => ['required_without:email', 'nullable', 'string', 'max:255'],
             'email' => ['required_without:login', 'nullable', 'string', 'max:255'],
             'password' => ['required', 'string'],
@@ -57,7 +57,7 @@ class LoginRequest extends FormRequest
         RateLimiter::clear($this->throttleKey());
     }
 
-    /** Cari akun dari email, atau dari NIK karyawan yang terhubung ke akun. */
+    /** Cari akun dari email, atau dari ID karyawan yang terhubung ke akun. */
     private function resolveUser(): ?User
     {
         $value = $this->loginValue();

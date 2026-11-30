@@ -9,7 +9,7 @@
     <div class="space-y-5">
         @include('admin.partials.flash')
 
-        <form method="GET" class="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
+        <form method="GET" class="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end" data-live-filter>
             <div>
                 <label class="label">Dari</label>
                 <input type="date" name="from" value="{{ $from->toDateString() }}" class="input">
@@ -18,7 +18,7 @@
                 <label class="label">Sampai</label>
                 <input type="date" name="to" value="{{ $to->toDateString() }}" class="input">
             </div>
-            @unless (auth()->user()->role === \App\Models\User::ROLE_BRANCH_ADMIN)
+            @if (auth()->user()->hasAllBranchAccess())
                 <div>
                     <label class="label">Cabang</label>
                     <select name="branch_id" class="input">
@@ -28,7 +28,7 @@
                         @endforeach
                     </select>
                 </div>
-            @endunless
+            @endif
             <div>
                 <label class="label">Status</label>
                 <select name="status" class="input">
@@ -39,10 +39,10 @@
             </div>
             <div>
                 <label class="label">Cari karyawan</label>
-                <input type="search" name="q" value="{{ $q }}" placeholder="Nama atau NIK" class="input">
+                <input id="log-q" type="search" name="q" value="{{ $q }}" placeholder="Nama atau ID karyawan" class="input">
             </div>
             <div>
-                <button class="btn-primary w-full">Tampilkan</button>
+                @include('admin.partials.per-page-select')
             </div>
         </form>
 
@@ -125,12 +125,12 @@
                                         </form>
                                     </div>
                                 @endif
-                                @if (auth()->user()->role === \App\Models\User::ROLE_SUPER_ADMIN)
+                                @can('attendance.logs.edit')
                                     <a href="{{ route('admin.logs.edit', ['attendance' => $log->id] + request()->only(['from', 'to', 'branch_id', 'status', 'q'])) }}" class="link">Edit</a>
                                     @if ($log->edited_at)
                                         <div class="text-[11px] text-amber-700">Diedit {{ $log->edited_at->format('d M H:i') }}</div>
                                     @endif
-                                @endif
+                                @endcan
                             </td>
                         </tr>
                     @empty
@@ -138,8 +138,7 @@
                     @endforelse
                 </tbody>
             </table>
+                @include('admin.partials.list-footer', ['rows' => $logs])
         </div>
-
-        <div>{{ $logs->links() }}</div>
     </div>
 </x-app-layout>

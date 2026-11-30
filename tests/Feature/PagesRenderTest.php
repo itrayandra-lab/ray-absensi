@@ -30,7 +30,7 @@ class PagesRenderTest extends TestCase
         $branchAdmin = User::create(['name' => 'Admin Cabang', 'email' => 'b@t.id', 'password' => 'password', 'role' => User::ROLE_BRANCH_ADMIN, 'branch_id' => $b->id]);
         $orphan = User::create(['name' => 'Orphan', 'email' => 'o@t.id', 'password' => 'password', 'role' => User::ROLE_BRANCH_ADMIN]);
 
-        foreach (['dashboard', 'absen.show', 'pengajuan.index', 'profile.edit'] as $r) {
+        foreach (['home', 'absen.show', 'pengajuan.index', 'profile.edit'] as $r) {
             $this->actingAs($eu)->get(route($r))->assertOk();
         }
         $admin = ['dashboard', 'admin.attendances.index', 'admin.pengajuan.index', 'admin.reports.index', 'admin.employees.index', 'admin.employees.create'];

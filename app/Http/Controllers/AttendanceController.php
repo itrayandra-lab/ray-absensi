@@ -16,10 +16,10 @@ class AttendanceController extends Controller
     {
         $employee = $request->user()->employee;
         if (! $employee) {
-            return redirect()->route('dashboard')->with('error', 'Akun Anda belum terhubung ke data karyawan.');
+            return redirect()->route('home')->with('error', 'Akun Anda belum terhubung ke data karyawan.');
         }
         if ($blocked = $this->blockedReason($employee)) {
-            return redirect()->route('dashboard')->with('error', $blocked);
+            return redirect()->route('home')->with('error', $blocked);
         }
 
         $today = Attendance::where('employee_id', $employee->id)

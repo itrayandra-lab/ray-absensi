@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Holiday;
@@ -11,10 +12,19 @@ use Illuminate\View\View;
 
 class HolidayController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $query = Holiday::with('branch')->orderBy('date');
+        $query = ListQuery::search($query, $request, ['name', 'branch.name']);
+
+        if ($scope = $request->query('scope')) {
+            $scope === 'national'
+                ? $query->whereNull('branch_id')
+                : $query->whereNotNull('branch_id');
+        }
+
         return view('admin.holidays.index', [
-            'holidays' => Holiday::with('branch')->orderBy('date')->get(),
+            'holidays' => ListQuery::paginate($query, $request),
             'branches' => Branch::orderBy('name')->get(),
         ]);
     }

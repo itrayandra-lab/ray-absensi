@@ -28,7 +28,7 @@ class EmployeeRegistrationController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        // Login memakai NIK karyawan, jadi tidak perlu email
+        // Login memakai ID karyawan, jadi tidak perlu email
         $data = $request->validate([
             'employee_id' => ['required', 'integer', 'exists:employees,id'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
@@ -66,7 +66,7 @@ class EmployeeRegistrationController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard'))->with('status', 'Akun berhasil dibuat. Selamat datang!');
+        return redirect()->intended(route($user->homeRoute()))->with('status', 'Akun berhasil dibuat. Selamat datang!');
     }
 
     /** Karyawan aktif yang belum punya akun login. */

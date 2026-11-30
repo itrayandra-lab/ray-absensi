@@ -62,7 +62,7 @@
                 <div class="border-b border-slate-100 p-2">
                     <div class="relative">
                         <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                        <input x-ref="search" x-model="q" type="search" placeholder="Cari nama, NIK, atau perusahaan"
+                        <input x-ref="search" x-model="q" type="search" placeholder="Cari nama, ID karyawan, atau perusahaan"
                             class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/15">
                     </div>
                 </div>
@@ -85,12 +85,12 @@
             <p class="mt-1 text-xs text-slate-500">Hanya karyawan yang sudah didaftarkan HR dan belum punya akun.</p>
 
             <div class="mt-4">
-                <x-input-label for="nik" value="NIK (login Anda)" />
+                <x-input-label for="nik" value="ID karyawan (login Anda)" />
                 <input id="nik" type="text" readonly tabindex="-1"
                     :value="selected ? selected.code : ''"
                     placeholder="Terisi otomatis setelah memilih nama"
                     class="block w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 font-mono text-sm text-slate-700">
-                <p class="mt-1 text-xs text-slate-500">Gunakan NIK ini untuk login.</p>
+                <p class="mt-1 text-xs text-slate-500">Gunakan ID karyawan ini untuk login.</p>
             </div>
             <x-input-error :messages="$errors->get('employee_id')" class="mt-1.5" />
         </div>

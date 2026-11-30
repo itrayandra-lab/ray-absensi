@@ -39,7 +39,12 @@
                 </div>
             </form>
 
-            <div class="card overflow-x-auto">
+            @include('admin.partials.list-toolbar', [
+    'placeholder' => 'Cari nama libur atau cabang',
+    'filters' => [['name' => 'scope', 'label' => 'Berlaku untuk', 'options' => ['national' => 'Nasional', 'branch' => 'Cabang']]],
+])
+
+<div class="card overflow-x-auto">
                 <table class="table-modern">
                     <thead>
                         <tr>
@@ -67,6 +72,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                @include('admin.partials.list-footer', ['rows' => $holidays])
             </div>
         </div>
     </div>

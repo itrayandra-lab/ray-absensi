@@ -64,7 +64,7 @@ class MobileAttendanceTest extends TestCase
 
     public function test_bottom_navigation_is_rendered_with_four_menus(): void
     {
-        $response = $this->actingAs($this->user)->get(route('dashboard'));
+        $response = $this->actingAs($this->user)->get(route('home'));
 
         $response->assertOk()
             ->assertSee('aria-label="Menu utama"', false)

@@ -25,7 +25,7 @@ class AttendanceHistoryController extends Controller
     {
         $employee = $request->user()->employee;
         if (! $employee) {
-            return redirect()->route('dashboard')->with('error', 'Akun Anda belum terhubung ke data karyawan.');
+            return redirect()->route('home')->with('error', 'Akun Anda belum terhubung ke data karyawan.');
         }
 
         $month = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('month'))

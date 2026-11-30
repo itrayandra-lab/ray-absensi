@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Position;
 use Illuminate\Http\RedirectResponse;
@@ -10,11 +11,17 @@ use Illuminate\View\View;
 
 class PositionController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $query = ListQuery::search(
+            Position::withCount('employees')->orderBy('name'),
+            $request,
+            ['name']
+        );
+
         return view('admin.masters.index', [
             'title' => 'Jabatan',
-            'items' => Position::withCount('employees')->orderBy('name')->get(),
+            'items' => ListQuery::paginate($query, $request),
             'routePrefix' => 'admin.positions',
         ]);
     }

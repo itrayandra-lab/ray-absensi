@@ -17,7 +17,7 @@
                     <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Identitas</h3>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <label class="label">NIK</label>
+                            <label class="label">ID karyawan</label>
                             <input name="employee_code" value="{{ old('employee_code', $employee->employee_code) }}" required class="input">
                         </div>
                         <div>

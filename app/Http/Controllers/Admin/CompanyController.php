@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use Illuminate\Http\RedirectResponse;
@@ -10,10 +11,16 @@ use Illuminate\View\View;
 
 class CompanyController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $query = ListQuery::search(
+            Company::withCount(['branches', 'employees'])->orderBy('nama'),
+            $request,
+            ['nama', 'code', 'email', 'phone']
+        );
+
         return view('admin.companies.index', [
-            'companies' => Company::withCount(['branches', 'employees'])->orderBy('nama')->get(),
+            'companies' => ListQuery::paginate($query, $request),
         ]);
     }
 

@@ -10,8 +10,8 @@
         @csrf
 
         <div>
-            <x-input-label for="login" value="NIK atau email" />
-            <x-text-input id="login" class="!py-3" type="text" name="login" :value="old('login')" required autofocus autocomplete="username" placeholder="NIK karyawan atau email" />
+            <x-input-label for="login" value="ID karyawan atau email" />
+            <x-text-input id="login" class="!py-3" type="text" name="login" :value="old('login')" required autofocus autocomplete="username" placeholder="ID karyawan atau email" />
             <x-input-error :messages="$errors->get('login')" class="mt-1.5" />
         </div>
 

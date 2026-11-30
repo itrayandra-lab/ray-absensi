@@ -77,6 +77,7 @@ class ProfileController extends Controller
         $e = $u->employee;
 
         $roleLabels = [
+            User::ROLE_HR => 'HR',
             User::ROLE_SUPER_ADMIN => 'Super Admin',
             User::ROLE_BRANCH_ADMIN => 'Admin Cabang',
             User::ROLE_EMPLOYEE => 'Karyawan',
@@ -92,10 +93,12 @@ class ProfileController extends Controller
             ->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))
             ->implode('');
 
+        $roleText = $u->roles->map(fn ($r) => $roleLabels[$r->name] ?? $r->name)->implode(', ') ?: 'Karyawan';
+
         $accountRows = [
             ['Nama akun', $u->name],
             ['Email login', $u->email ?? '-'],
-            ['Peran', $roleLabels[$u->role] ?? $u->role],
+            ['Peran', $roleText],
             ['Cabang admin', $u->branch?->name ?? '-'],
             ['Terdaftar sejak', $u->created_at?->translatedFormat('d F Y') ?? '-'],
         ];
@@ -104,7 +107,7 @@ class ProfileController extends Controller
         if ($e) {
             $e->load(['company.holding', 'division', 'branch', 'workSchedule.days', 'position', 'permittedBranches']);
             $employeeRows = [
-                ['NIK', $e->employee_code],
+                ['ID karyawan', $e->employee_code],
                 ['Nama lengkap', $e->name],
                 ['Status', $statusLabels[$e->status] ?? $e->status],
                 ['Perusahaan', $e->company?->nama ?? '-'],
@@ -123,7 +126,7 @@ class ProfileController extends Controller
         return [
             'user' => $u,
             'employee' => $e,
-            'roleLabel' => $roleLabels[$u->role] ?? $u->role,
+            'roleLabel' => $roleText,
             'initials' => $initials,
             'accountRows' => $accountRows,
             'employeeRows' => $employeeRows,

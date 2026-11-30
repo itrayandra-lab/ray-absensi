@@ -7,12 +7,12 @@
         <div class="max-w-7xl space-y-4">
             @include('admin.partials.flash')
 
-            <form method="GET" class="card p-4 flex flex-wrap gap-3 items-end text-sm">
+            <form method="GET" class="card p-4 flex flex-wrap gap-3 items-end text-sm" data-live-filter>
                 <div>
                     <label class="label">Tanggal</label>
                     <input type="date" name="date" value="{{ $date }}" class="input !w-auto">
                 </div>
-                @unless (auth()->user()->role === \App\Models\User::ROLE_BRANCH_ADMIN)
+                @if (auth()->user()->hasAllBranchAccess())
                     <div>
                         <label class="label">Cabang</label>
                         <select name="branch_id" class="input !w-auto">
@@ -22,7 +22,7 @@
                             @endforeach
                         </select>
                     </div>
-                @endunless
+                @endif
                 <div>
                     <label class="label">Filter</label>
                     <select name="filter" class="input !w-auto">
@@ -31,13 +31,30 @@
                         <option value="missing" @selected($filter === 'missing')>Lupa check-out</option>
                     </select>
                 </div>
-                <button class="btn-dark">Tampilkan</button>
+                <div class="min-w-[14rem] flex-1">
+                    <label class="label" for="att-q">Cari</label>
+                    <input id="att-q" type="search" name="q" value="{{ request('q') }}" placeholder="Nama atau ID karyawan" class="input">
+                </div>
+                @include('admin.partials.per-page-select')
+            </form>
+
+            {{-- Persetujuan massal untuk absen yang masih menunggu review --}}
+            <form id="bulk-form" method="POST" action="{{ route('admin.attendances.bulk-review') }}" class="card flex flex-wrap items-end gap-3 p-4">
+                @csrf
+                <div class="min-w-[14rem] flex-1">
+                    <label class="label">Catatan (opsional)</label>
+                    <input name="note" class="input" placeholder="Contoh: sesuai izin lapangan">
+                </div>
+                <button name="decision" value="approved" class="btn-success" data-bulk-confirm="Setujui absen yang dipilih?">Setujui terpilih</button>
+                <button name="decision" value="rejected" class="btn-danger" data-bulk-confirm="Tolak absen yang dipilih?">Tolak terpilih</button>
+                <p class="w-full text-xs text-slate-500">Centang absen yang menunggu review di tabel. Absen yang sudah diputuskan tidak bisa dipilih.</p>
             </form>
 
             <div class="card overflow-x-auto">
                 <table class="table-modern">
                     <thead>
                         <tr>
+                            <th class="w-10"><input type="checkbox" id="check-all" aria-label="Pilih semua" class="h-4 w-4 rounded border-slate-300 text-indigo-600"></th>
                             <th>Karyawan</th>
                             <th>Cabang</th>
                             <th>Check-in</th>
@@ -51,6 +68,11 @@
                     <tbody>
                         @forelse ($attendances as $a)
                             <tr class="align-top">
+                                <td>
+                                    @if ($a->approval_status === 'pending')
+                                        <input type="checkbox" name="ids[]" value="{{ $a->id }}" form="bulk-form" class="row-check h-4 w-4 rounded border-slate-300 text-indigo-600" aria-label="Pilih absen {{ $a->employee->name }}">
+                                    @endif
+                                </td>
                                 <td>{{ $a->employee->name }}</td>
                                 <td>{{ $a->branch->name }}</td>
                                 <td>
@@ -97,11 +119,29 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="8" class="py-10 text-center text-slate-500">Tidak ada absensi pada filter ini.</td></tr>
+                            <tr><td colspan="9" class="py-10 text-center text-slate-500">Tidak ada absensi pada filter ini.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
+                @include('admin.partials.list-footer', ['rows' => $attendances])
             </div>
         </div>
     </div>
+
+    <script>
+        (function () {
+            const all = document.getElementById('check-all');
+            const boxes = () => document.querySelectorAll('.row-check');
+            all?.addEventListener('change', () => boxes().forEach(b => b.checked = all.checked));
+
+            document.getElementById('bulk-form')?.addEventListener('submit', (e) => {
+                const picked = [...boxes()].filter(b => b.checked).length;
+                if (!picked) { e.preventDefault(); alert('Pilih minimal satu absen yang menunggu review.'); return; }
+                const submitter = e.submitter;
+                if (submitter?.dataset.bulkConfirm && !confirm(submitter.dataset.bulkConfirm.replace('?', ` (${picked} absen)?`))) {
+                    e.preventDefault();
+                }
+            });
+        })();
+    </script>
 </x-app-layout>

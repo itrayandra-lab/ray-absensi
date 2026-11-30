@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\WorkSchedule;
 use Illuminate\Http\RedirectResponse;
@@ -11,10 +12,16 @@ use Illuminate\View\View;
 
 class WorkScheduleController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $query = ListQuery::search(
+            WorkSchedule::with('days')->withCount('employees')->orderBy('name'),
+            $request,
+            ['name']
+        );
+
         return view('admin.work-schedules.index', [
-            'schedules' => WorkSchedule::with('days')->withCount('employees')->orderBy('name')->get(),
+            'schedules' => ListQuery::paginate($query, $request),
         ]);
     }
 

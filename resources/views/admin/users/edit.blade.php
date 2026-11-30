@@ -1,0 +1,57 @@
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="page-title">Atur akses: {{ $user->name }}</h2>
+    </x-slot>
+
+    <div>
+        <div class="max-w-xl space-y-4">
+            @include('admin.partials.flash')
+            @if ($errors->any())
+                <div class="alert-error">@foreach ($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>
+            @endif
+
+            <form method="POST" action="{{ route('admin.users.update', $user) }}" class="card p-5 sm:p-6 space-y-6">
+                @csrf
+                @method('PUT')
+
+                <div>
+                    <p class="label">Role</p>
+                    <div class="mt-2 space-y-2">
+                        @foreach ($roles as $role)
+                            <label class="flex items-center gap-3 text-sm">
+                                <input type="checkbox" name="roles[]" value="{{ $role->name }}"
+                                    @checked(in_array($role->name, old('roles', $user->roles->pluck('name')->all())))
+                                    class="h-4 w-4 rounded border-slate-300 text-indigo-600">
+                                <span class="font-medium">{{ $role->name }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="hint mt-2">Permission setiap role diatur di menu Role & Permission.</p>
+                </div>
+
+                <div>
+                    <label class="label" for="branch_id">Cabang</label>
+                    <select id="branch_id" name="branch_id" class="input">
+                        <option value="">Tanpa cabang</option>
+                        @foreach ($branches as $branch)
+                            <option value="{{ $branch->id }}" @selected(old('branch_id', $user->branch_id) == $branch->id)>{{ $branch->name }}</option>
+                        @endforeach
+                    </select>
+                    <p class="hint mt-2">Dipakai untuk admin cabang. User dengan akses semua cabang tidak perlu cabang.</p>
+                </div>
+
+                <div class="space-y-3 border-t border-slate-100 pt-5">
+                    <p class="label">Reset password</p>
+                    <input type="password" name="password" placeholder="Password baru (kosongkan jika tidak diubah)" class="input" autocomplete="new-password">
+                    <input type="password" name="password_confirmation" placeholder="Ulangi password baru" class="input" autocomplete="new-password">
+                    <p class="hint">Minimal 8 karakter. Sampaikan password baru ke user lewat jalur yang aman.</p>
+                </div>
+
+                <div class="flex gap-3">
+                    <button class="btn-primary">Simpan akses</button>
+                    <a href="{{ route('admin.users.index') }}" class="btn-secondary">Batal</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</x-app-layout>

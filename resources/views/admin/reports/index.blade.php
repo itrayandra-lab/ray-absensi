@@ -7,7 +7,7 @@
 
     <div>
         <div class="max-w-7xl space-y-4">
-            <form method="GET" class="card p-4 flex flex-wrap gap-3 items-end text-sm">
+            <form method="GET" class="card p-4 flex flex-wrap gap-3 items-end text-sm" data-live-filter>
                 <div>
                     <label class="label">Bulan</label>
                     <input type="month" name="month" value="{{ $month }}" class="input !w-auto">
@@ -23,7 +23,11 @@
                         </select>
                     </div>
                 @endif
-                <button class="btn-dark">Tampilkan</button>
+                <div class="min-w-[14rem] flex-1">
+                    <label class="label" for="rep-q">Cari</label>
+                    <input id="rep-q" type="search" name="q" value="{{ request('q') }}" placeholder="Nama, ID karyawan, atau cabang" class="input">
+                </div>
+                @include('admin.partials.per-page-select')
                 <a href="{{ route('admin.reports.export', ['month' => $month, 'branch_id' => $branchId]) }}"
                     class="btn-success">Export Excel</a>
             </form>
@@ -77,6 +81,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                @include('admin.partials.list-footer', ['rows' => $rows])
             </div>
             <p class="text-xs text-slate-500">Alpha = hari kerja yang sudah lewat tanpa check-in, bukan hari libur, dinas, atau izin/cuti/sakit yang disetujui.</p>
         </div>

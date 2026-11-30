@@ -25,10 +25,29 @@
                 @endforeach
             </div>
 
+            @include('admin.partials.list-toolbar', [
+                'placeholder' => 'Cari nama atau ID karyawan',
+                'hidden' => ['type' => $type, 'status' => $status],
+            ])
+
+            {{-- Persetujuan massal: centang beberapa pengajuan lalu setujui atau tolak sekaligus --}}
+            <form id="bulk-form" method="POST" action="{{ route('admin.pengajuan.bulk-decide') }}" class="card flex flex-wrap items-end gap-3 p-4">
+                @csrf
+                <input type="hidden" name="type" value="{{ $type }}">
+                <div class="min-w-[14rem] flex-1">
+                    <label class="label">Catatan (wajib bila menolak)</label>
+                    <input name="note" class="input" placeholder="Contoh: dokumen tidak lengkap">
+                </div>
+                <button name="decision" value="approved" class="btn-success" data-bulk-confirm="Setujui pengajuan yang dipilih?">Setujui terpilih</button>
+                <button name="decision" value="rejected" class="btn-danger" data-bulk-reject>Tolak terpilih</button>
+                <p class="w-full text-xs text-slate-500">Centang pengajuan yang menunggu di tabel. Pengajuan yang sudah diputuskan tidak bisa dipilih.</p>
+            </form>
+
             <div class="card overflow-x-auto">
                 <table class="table-modern">
                     <thead>
                         <tr>
+                            <th class="w-10"><input type="checkbox" id="check-all" aria-label="Pilih semua" class="h-4 w-4 rounded border-slate-300 text-indigo-600"></th>
                             <th>Karyawan</th>
                             <th>Cabang</th>
                             <th>Detail</th>
@@ -39,6 +58,11 @@
                     <tbody>
                         @forelse ($items as $item)
                             <tr class="align-top">
+                                <td>
+                                    @if ($item->status === 'pending')
+                                        <input type="checkbox" name="ids[]" value="{{ $item->id }}" form="bulk-form" class="row-check h-4 w-4 rounded border-slate-300 text-indigo-600" aria-label="Pilih pengajuan {{ $item->employee->name }}">
+                                    @endif
+                                </td>
                                 <td>
                                     <div class="font-medium">{{ $item->employee->name }}</div>
                                     <div class="font-mono text-xs text-slate-500">{{ $item->employee->employee_code }}</div>
@@ -86,11 +110,33 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="py-10 text-center text-slate-500">Tidak ada pengajuan pada filter ini.</td></tr>
+                            <tr><td colspan="6" class="py-10 text-center text-slate-500">Tidak ada pengajuan pada filter ini.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
+                @include('admin.partials.list-footer', ['rows' => $items])
             </div>
         </div>
     </div>
+
+    <script>
+        (function () {
+            const all = document.getElementById('check-all');
+            const boxes = () => document.querySelectorAll('.row-check');
+            all?.addEventListener('change', () => boxes().forEach(b => b.checked = all.checked));
+
+            const form = document.getElementById('bulk-form');
+            form?.addEventListener('submit', (e) => {
+                const picked = [...boxes()].filter(b => b.checked).length;
+                if (!picked) { e.preventDefault(); alert('Pilih minimal satu pengajuan yang menunggu.'); return; }
+                const submitter = e.submitter;
+                if (submitter?.value === 'rejected' && !form.note.value.trim()) {
+                    e.preventDefault(); form.note.focus(); form.note.placeholder = 'Isi alasan penolakan'; return;
+                }
+                if (submitter?.dataset.bulkConfirm && !confirm(submitter.dataset.bulkConfirm.replace('?', ` (${picked} pengajuan)?`))) {
+                    e.preventDefault();
+                }
+            });
+        })();
+    </script>
 </x-app-layout>

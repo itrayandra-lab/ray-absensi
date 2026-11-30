@@ -1,6 +1,6 @@
 @php
     $navItems = [
-        ['route' => 'dashboard', 'match' => 'dashboard', 'icon' => 'home', 'label' => 'Home'],
+        ['route' => 'home', 'match' => 'home', 'icon' => 'home', 'label' => 'Home'],
         ['route' => 'riwayat.index', 'match' => 'riwayat.*', 'icon' => 'clock', 'label' => 'Attendance'],
         ['route' => 'pengajuan.index', 'match' => 'pengajuan.*', 'icon' => 'clipboard', 'label' => 'Request'],
         ['route' => 'profile.edit', 'match' => 'profile.*', 'icon' => 'user', 'label' => 'Profile'],

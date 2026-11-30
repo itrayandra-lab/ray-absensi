@@ -15,12 +15,23 @@
             <div class="min-w-0">
                 <h3 class="truncate text-lg font-bold text-slate-900">{{ $user->name }}</h3>
                 <p class="truncate text-sm text-slate-500">{{ $user->email }}</p>
-                <p class="text-xs text-slate-400">{{ $roleLabel }}{{ $employee ? ' · NIK '.$employee->employee_code : '' }}</p>
+                <p class="text-xs text-slate-400">{{ $roleLabel }}{{ $employee ? ' · ID karyawan '.$employee->employee_code : '' }}</p>
             </div>
         </section>
 
         {{-- Daftar menu --}}
         <section class="-mx-4 divide-y divide-slate-100 bg-white sm:mx-0 sm:overflow-hidden sm:rounded-2xl sm:shadow-sm sm:ring-1 sm:ring-slate-200/70">
+            @can('dashboard.view')
+                <a href="{{ route('dashboard') }}" class="{{ $rowClass }}">
+                    <span class="{{ $iconClass }} bg-violet-50 text-violet-600"><x-icon name="chart" class="h-5 w-5" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block font-semibold text-slate-900">Dashboard</span>
+                        <span class="block text-sm text-slate-500">Ringkasan dan menu admin</span>
+                    </span>
+                    <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />
+                </a>
+            @endcan
+
             <a href="{{ route('profile.account') }}" class="{{ $rowClass }}">
                 <span class="{{ $iconClass }} bg-indigo-50 text-indigo-600"><x-icon name="user" class="h-5 w-5" /></span>
                 <span class="min-w-0 flex-1">
@@ -35,7 +46,7 @@
                 <span class="min-w-0 flex-1">
                     <span class="block font-semibold text-slate-900">Data karyawan</span>
                     <span class="block truncate text-sm text-slate-500">
-                        {{ $employee ? 'NIK, perusahaan, divisi, dan jadwal kerja' : 'Belum terhubung ke data karyawan' }}
+                        {{ $employee ? 'ID karyawan, perusahaan, divisi, dan jadwal kerja' : 'Belum terhubung ke data karyawan' }}
                     </span>
                 </span>
                 <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />

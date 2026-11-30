@@ -20,8 +20,8 @@
             $pendingAttendance = 0;
             $pendingSubmissions = 0;
             $authUser = auth()->user();
-            if ($authUser?->isAdmin() && ($authUser->role === \App\Models\User::ROLE_SUPER_ADMIN || $authUser->branch_id)) {
-                $navBranch = $authUser->role === \App\Models\User::ROLE_SUPER_ADMIN ? null : $authUser->branch_id;
+            if ($authUser?->isAdmin() && ($authUser->hasAllBranchAccess() || $authUser->branch_id)) {
+                $navBranch = $authUser->hasAllBranchAccess() ? null : $authUser->branch_id;
                 $pendingAttendance = \App\Models\Attendance::where('approval_status', \App\Models\Attendance::APPROVAL_PENDING)
                     ->when($navBranch, fn ($q) => $q->where('branch_id', $navBranch))->count();
                 foreach ([\App\Models\AttendanceCorrection::class, \App\Models\BusinessTrip::class, \App\Models\LeaveRequest::class] as $model) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\ListQuery;
 use App\Exports\AttendanceRecapExport;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
@@ -22,7 +23,11 @@ class ReportController extends Controller
             'month' => $month,
             'branchId' => $branchId,
             'branches' => $this->branchOptions($request),
-            'rows' => $recap->monthlyRecap($month, $branchId),
+            'rows' => ListQuery::paginateCollection(
+                $recap->monthlyRecap($month, $branchId),
+                $request,
+                ['name', 'employee_code', 'company', 'branch', 'division', 'position']
+            ),
         ]);
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
@@ -25,12 +26,23 @@ class EmployeeController extends Controller
     {
         $scope = $this->branchScope($request);
 
-        $employees = Employee::with(['company', 'division', 'branch', 'workSchedule', 'position', 'user'])
+        $query = Employee::with(['company', 'division', 'branch', 'workSchedule', 'position', 'user'])
             ->when($scope, fn ($q) => $q->inBranch($scope))
-            ->orderBy('name')
-            ->get();
+            ->orderBy('name');
 
-        return view('admin.employees.index', compact('employees'));
+        $query = ListQuery::search($query, $request, ['name', 'employee_code', 'email', 'company.nama']);
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+        if ($companyId = $request->query('company_id')) {
+            $query->where('company_id', (int) $companyId);
+        }
+
+        $employees = ListQuery::paginate($query, $request);
+        $companyOptions = Company::orderBy('nama')->pluck('nama', 'id')->all();
+
+        return view('admin.employees.index', compact('employees', 'companyOptions'));
     }
 
     public function create(Request $request): View
@@ -168,6 +180,13 @@ class EmployeeController extends Controller
             'password' => ['nullable', 'required_with:login_email', 'string', 'min:8'],
 
         ]);
+
+        // Admin cabang hanya boleh memasukkan karyawan ke perusahaan yang diterima cabangnya
+        $scope = $this->branchScope($request);
+        if ($scope) {
+            $allowedCompanies = Branch::find($scope)?->companies()->pluck('companies.id')->all() ?? [];
+            abort_unless(in_array((int) $data['company_id'], $allowedCompanies, true), 403, 'Perusahaan ini di luar cabang Anda.');
+        }
 
         foreach (['division_id', 'email', 'phone', 'join_date', 'work_schedule_id', 'position_id', 'login_email', 'password'] as $key) {
             $data[$key] = $data[$key] ?? null;

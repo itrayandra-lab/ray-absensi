@@ -13,7 +13,7 @@ Yang perlu disiapkan:
 - **HP** dengan kamera depan dan GPS (lokasi).
 - **Browser** biasa, seperti Chrome (Android) atau Safari (iPhone).
 - **Alamat aplikasi** dari HR. Buka alamat tersebut lewat link resmi dari HR.
-- **NIK** (kode karyawan) dari HR. NIK dipakai untuk login.
+- **ID karyawan** (kode karyawan) dari HR. ID karyawan dipakai untuk login.
 
 Saat pertama kali membuka aplikasi, browser akan meminta izin **lokasi** dan **kamera**. Pilih **Izinkan**. Tanpa dua izin ini, absen tidak bisa dilakukan.
 
@@ -27,19 +27,19 @@ Akun dibuat sendiri, tetapi hanya untuk karyawan yang sudah didaftarkan oleh HR.
 2. Pilih **nama Anda** dari daftar. Ketik nama di kolom pencarian jika daftarnya panjang.
 3. Buat **password** (minimal 8 karakter), lalu ulangi di kolom konfirmasi.
 4. Tekan **Daftar**. Anda langsung masuk ke aplikasi.
-5. **Catat NIK Anda** yang tampil setelah pendaftaran. NIK ini dipakai untuk login berikutnya.
+5. **Catat ID karyawan Anda** yang tampil setelah pendaftaran. ID karyawan ini dipakai untuk login berikutnya.
 
 **Catatan:**
 
 - Nama yang sudah punya akun tidak bisa didaftarkan lagi. Silakan login, atau hubungi HR.
 - Jika muncul pesan *status karyawan tidak aktif*, hubungi HR.
-- Email tidak wajib. Akun yang dibuat dengan NIK tidak memiliki email.
+- Email tidak wajib. Akun yang dibuat dengan ID karyawan tidak memiliki email.
 
 ---
 
 ## 3. Masuk (login)
 
-1. Buka aplikasi, lalu isi kolom **Login** dengan **NIK** atau email, bisa keduanya.
+1. Buka aplikasi, lalu isi kolom **Login** dengan **ID karyawan** atau email, bisa keduanya.
 2. Isi **Password**.
 3. (Opsional) Centang **Ingat saya** agar tidak perlu login lagi di HP ini.
 4. Tekan **Masuk**.
@@ -182,7 +182,7 @@ Setelah disetujui, absen selama dinas tidak dibatasi radius lokasi.
 - Absen di tempat yang sinyal GPS-nya baik.
 - Lakukan check-in saat tiba di lokasi kerja, dan check-out sebelum meninggalkan lokasi.
 - Jangan lupa check-out. Jika lupa, ajukan **koreksi absen** di menu Request sesegera mungkin.
-- Simpan NIK dan password dengan aman. Jangan membagikannya ke orang lain.
+- Simpan ID karyawan dan password dengan aman. Jangan membagikannya ke orang lain.
 
 ---
 

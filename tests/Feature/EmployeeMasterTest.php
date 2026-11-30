@@ -148,7 +148,7 @@ class EmployeeMasterTest extends TestCase
         ]);
 
         $this->actingAs($user)->get(route('absen.show'))
-            ->assertRedirect(route('dashboard'))
+            ->assertRedirect(route('home'))
             ->assertSessionHas('error');
     }
 }

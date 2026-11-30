@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Branch;
+use App\Models\User;
+use App\Support\ListQuery;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
+use Spatie\Permission\Models\Role;
+
+/**
+ * Atur akses user: role, cabang, dan reset password. Dipakai saat user lupa akses
+ * atau saat akses perlu diubah.
+ */
+class UserAccessController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $query = User::with(['employee', 'branch', 'roles'])->orderBy('name');
+        $query = ListQuery::search($query, $request, ['name', 'email', 'employee.employee_code', 'employee.name']);
+
+        if ($role = $request->query('role')) {
+            $query->whereHas('roles', fn ($r) => $r->where('name', $role));
+        }
+
+        $users = ListQuery::paginate($query, $request);
+        $roleOptions = Role::orderBy('name')->pluck('name')->mapWithKeys(fn ($name) => [$name => $name])->all();
+
+        return view('admin.users.index', compact('users', 'roleOptions'));
+    }
+
+    public function edit(Request $request, User $user): View
+    {
+        $this->guardTarget($request, $user);
+
+        return view('admin.users.edit', [
+            'user' => $user->load(['employee', 'roles']),
+            'roles' => $this->assignableRoles($request),
+            'branches' => Branch::orderBy('name')->get(),
+        ]);
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $this->guardTarget($request, $user);
+
+        $assignable = $this->assignableRoles($request)->pluck('name')->all();
+
+        $data = $request->validate([
+            'roles' => ['nullable', 'array'],
+            'roles.*' => ['string', 'in:'.implode(',', $assignable)],
+            'branch_id' => ['nullable', 'exists:branches,id'],
+            'password' => ['nullable', 'confirmed', Password::min(8)],
+        ], [
+            'roles.*.in' => 'Role yang dipilih tidak tersedia untuk Anda.',
+        ]);
+
+        // Tidak boleh mengubah role sendiri, supaya tidak terkunci dari sistem
+        if (! $user->is($request->user())) {
+            $newRoles = $data['roles'] ?? [];
+            // Role super admin hanya bisa dikelola super admin
+            if ($user->hasRole(User::ROLE_SUPER_ADMIN) && ! $request->user()->hasRole(User::ROLE_SUPER_ADMIN)) {
+                abort(403);
+            }
+            $user->syncRoles($newRoles);
+            $user->syncLegacyRoleColumn();
+        } else {
+            $request->session()->flash('warning', 'Role Anda sendiri tidak diubah. Minta admin lain jika perlu.');
+        }
+
+        $user->forceFill(['branch_id' => $data['branch_id'] ?? null])->save();
+
+        if (! empty($data['password'])) {
+            // Kolom password memakai cast 'hashed' di model, jadi cukup isi nilai mentahnya
+            $user->forceFill(['password' => $data['password']])->save();
+        }
+
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return redirect()->route('admin.users.index')->with('status', "Akses {$user->name} diperbarui.");
+    }
+
+    /** Role yang boleh diberikan oleh user yang sedang login. */
+    private function assignableRoles(Request $request)
+    {
+        return Role::query()
+            ->when(! $request->user()->hasRole(User::ROLE_SUPER_ADMIN), fn ($q) => $q->where('name', '!=', User::ROLE_SUPER_ADMIN))
+            ->orderBy('name')
+            ->get();
+    }
+
+    /** Super admin bisa mengubah siapa saja. Lainnya tidak boleh menyentuh super admin. */
+    private function guardTarget(Request $request, User $user): void
+    {
+        if ($user->hasRole(User::ROLE_SUPER_ADMIN) && ! $request->user()->hasRole(User::ROLE_SUPER_ADMIN)) {
+            abort(403, 'Hanya super admin yang bisa mengubah akun super admin.');
+        }
+    }
+}

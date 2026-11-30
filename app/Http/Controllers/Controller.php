@@ -12,17 +12,20 @@ abstract class Controller extends BaseController
 {
     use AuthorizesRequests, ValidatesRequests;
 
-    /** Super admin melihat semua cabang (null); branch admin dibatasi ke cabangnya. */
+    /**
+     * Cabang yang boleh dilihat user: null jika punya akses semua cabang (permission data.all_branches),
+     * selain itu cabang user sendiri.
+     */
     protected function branchScope(Request $request): ?int
     {
         $user = $request->user();
 
-        if ($user->role === User::ROLE_SUPER_ADMIN) {
+        if ($user->hasAllBranchAccess()) {
             return null;
         }
 
-        // Admin cabang tanpa cabang tidak boleh melihat semua data
-        abort_if($user->role === User::ROLE_BRANCH_ADMIN && ! $user->branch_id, 403, 'Akun admin cabang Anda belum memiliki cabang. Hubungi super admin.');
+        // User tanpa cabang dan tanpa akses semua cabang tidak boleh melihat data apa pun
+        abort_if(! $user->branch_id, 403, 'Akun Anda belum memiliki cabang. Hubungi HR atau super admin.');
 
         return $user->branch_id;
     }

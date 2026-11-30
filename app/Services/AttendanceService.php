@@ -21,10 +21,15 @@ class AttendanceService
     public function resolveLocation(Employee $employee, float $lat, float $lng): array
     {
         $inside = [];
+        $nearest = null;
         foreach ($employee->allowedBranches() as $branch) {
             $distance = GeoService::distanceMeters($lat, $lng, $branch->latitude, $branch->longitude);
             if ($distance <= $branch->radius_meter) {
                 $inside[] = ['branch' => $branch, 'distance' => $distance, 'inRadius' => true];
+            }
+            // Di luar radius, absen dicatat ke cabang terdekat yang diizinkan (bukan cabang pertama menurut urutan nama)
+            if ($nearest === null || $distance < $nearest['distance']) {
+                $nearest = ['branch' => $branch, 'distance' => $distance, 'inRadius' => false];
             }
         }
 
@@ -34,10 +39,12 @@ class AttendanceService
             return $inside[0];
         }
 
-        $home = $employee->homeBranch();
-        $distance = GeoService::distanceMeters($lat, $lng, $home->latitude, $home->longitude);
+        if ($nearest === null) {
+            // Seharusnya tidak terjadi karena karyawan yang belum punya cabang tidak bisa absen
+            throw ValidationException::withMessages(['check_in' => 'Cabang absen Anda belum diatur. Hubungi HR.']);
+        }
 
-        return ['branch' => $home, 'distance' => $distance, 'inRadius' => false];
+        return $nearest;
     }
 
     /** Dinas yang disetujui dan mencakup tanggal ini. */

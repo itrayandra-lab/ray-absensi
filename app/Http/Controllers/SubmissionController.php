@@ -17,7 +17,7 @@ class SubmissionController extends Controller
     {
         $employee = $request->user()->employee;
         if (! $employee) {
-            return redirect()->route('dashboard')->with('error', 'Akun Anda belum terhubung ke data karyawan.');
+            return redirect()->route('home')->with('error', 'Akun Anda belum terhubung ke data karyawan.');
         }
 
         return view('pengajuan.index', [

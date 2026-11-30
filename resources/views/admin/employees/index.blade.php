@@ -12,14 +12,22 @@
 
             <div class="relative max-w-sm">
                 <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input type="search" x-model.debounce.150ms="q" placeholder="Cari nama, NIK, atau cabang…" class="input !pl-9">
+                <input type="search" x-model.debounce.150ms="q" placeholder="Cari nama, ID karyawan, atau cabang…" class="input !pl-9">
             </div>
 
-            <div class="card overflow-x-auto">
+            @include('admin.partials.list-toolbar', [
+    'placeholder' => 'Cari nama, ID karyawan, atau perusahaan',
+    'filters' => [
+        ['name' => 'status', 'label' => 'Status', 'options' => ['Active' => 'Aktif', 'Resigned' => 'Resign', 'Terminated' => 'Diberhentikan']],
+        ['name' => 'company_id', 'label' => 'Perusahaan', 'options' => $companyOptions],
+    ],
+])
+
+<div class="card overflow-x-auto">
                 <table class="table-modern">
                     <thead>
                         <tr>
-                            <th>NIK</th>
+                            <th>ID karyawan</th>
                             <th>Nama</th>
                             <th>Perusahaan</th>
                             <th>Divisi</th>
@@ -59,6 +67,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                @include('admin.partials.list-footer', ['rows' => $employees])
             </div>
         </div>
     </div>

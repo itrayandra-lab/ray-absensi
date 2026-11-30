@@ -16,7 +16,7 @@ Keterangan:
 
 | Kolom | Tipe | Wajib |
 |---|---|---|
-| NIK atau email | teks | <span style="color:red">\*</span> |
+| ID karyawan atau email | teks | <span style="color:red">\*</span> |
 | Password | password | <span style="color:red">\*</span> |
 | Ingat saya | checkbox | – |
 
@@ -25,7 +25,7 @@ Keterangan:
 | Kolom | Tipe | Wajib |
 |---|---|---|
 | Nama karyawan (pilih dari daftar) | pilihan | <span style="color:red">\*</span> |
-| NIK | tampilan saja, bukan isian | – |
+| ID karyawan | tampilan saja, bukan isian | – |
 | Password (minimal 8 karakter) | password | <span style="color:red">\*</span> |
 | Ulangi password | password | <span style="color:red">\*</span> |
 
@@ -95,7 +95,7 @@ Keterangan:
 
 | Kolom | Tipe | Wajib |
 |---|---|---|
-| NIK (kode karyawan, maks 30 karakter, unik) | teks | <span style="color:red">\*</span> |
+| ID karyawan (kode karyawan, maks 30 karakter, unik) | teks | <span style="color:red">\*</span> |
 | Nama lengkap (maks 100 karakter) | teks | <span style="color:red">\*</span> |
 | Perusahaan | pilihan | <span style="color:red">\*</span> |
 | Divisi | pilihan | – |
@@ -183,7 +183,7 @@ Keterangan:
 
 ## C. Catatan temuan
 
-1. **Halaman daftar akun** (`auth/register`) menulis "buat email dan password", tetapi akun dibuat tanpa email dan login memakai NIK. Teks ini sebaiknya diperbaiki.
+1. **Halaman daftar akun** (`auth/register`) menulis "buat email dan password", tetapi akun dibuat tanpa email dan login memakai ID karyawan. Teks ini sebaiknya diperbaiki.
 2. **Jam masuk dan jam pulang pada koreksi absen** tidak selalu wajib. Kolom yang wajib tergantung pilihan "Yang dikoreksi". Pengguna perlu diberi tahu hal ini lewat tanda kondisional, seperti yang sudah ditandai di tabel A4.
 3. **Kolom Keperluan (dinas)** dan **Keterangan (izin, cuti, sakit)** tidak wajib di server. Kolom ini ditulis opsional di tabel.
 4. **Alasan perubahan** pada edit log absen wajib diisi dan minimal 5 karakter.

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\Branch;
@@ -35,7 +36,7 @@ class AttendanceLogController extends Controller
         $status = array_key_exists($request->query('status'), self::STATUSES) ? $request->query('status') : 'all';
         $q = trim((string) $request->query('q', ''));
 
-        $logs = Attendance::with(['employee.company', 'branch'])
+        $logQuery = Attendance::with(['employee.company', 'branch'])
             ->whereDate('work_date', '>=', $from->toDateString())
             ->whereDate('work_date', '<=', $to->toDateString())
             ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
@@ -50,9 +51,9 @@ class AttendanceLogController extends Controller
                 ->where('name', 'like', "%{$q}%")
                 ->orWhere('employee_code', 'like', "%{$q}%")))
             ->orderByDesc('work_date')
-            ->orderByDesc('check_in_at')
-            ->paginate(30)
-            ->withQueryString();
+            ->orderByDesc('check_in_at');
+
+        $logs = ListQuery::paginate($logQuery, $request);
 
         return view('admin.logs.index', [
             'logs' => $logs,
