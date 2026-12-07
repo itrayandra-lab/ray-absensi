@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <div>
-            <h2 class="page-title">Attendance</h2>
+            <h2 class="page-title">Riwayat Absensi</h2>
             <p class="text-sm text-slate-500">Rekap absensi {{ $employee->name }}</p>
         </div>
     </x-slot>
@@ -36,8 +36,8 @@
                 'hadir' => ['Hadir', 'text-emerald-600'],
                 'terlambat' => ['Terlambat', 'text-amber-600'],
                 'dinas' => ['Dinas', 'text-sky-600'],
-                'izin' => ['Izin/Cuti', 'text-violet-600'],
-                'tanpa' => ['Tanpa absen', 'text-rose-600'],
+                'izin' => ['Izin & Cuti', 'text-violet-600'],
+                'tanpa' => ['Alpa', 'text-rose-600'],
             ] as $key => [$label, $color])
                 <div class="card p-4 text-center">
                     <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $label }}</p>
@@ -56,6 +56,21 @@
             @endforeach
         </div>
 
+        {{-- Legenda status (FR-E8): arti setiap label di daftar --}}
+        <details class="card p-4 text-sm text-slate-600">
+            <summary class="cursor-pointer font-semibold text-slate-800">Arti status</summary>
+            <dl class="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+                <div><dt class="font-semibold text-emerald-700 inline">Tepat waktu</dt> — masuk sebelum jam masuk + toleransi.</div>
+                <div><dt class="font-semibold text-amber-700 inline">Terlambat</dt> — masuk setelah jam masuk + toleransi.</div>
+                <div><dt class="font-semibold text-sky-700 inline">Dinas</dt> — dinas luar kota yang disetujui; absen tidak dibatasi radius.</div>
+                <div><dt class="font-semibold text-violet-700 inline">Izin & Cuti</dt> — pengajuan yang disetujui.</div>
+                <div><dt class="font-semibold text-slate-700 inline">Libur</dt> — hari libur atau bukan hari kerja sesuai jam kerja.</div>
+                <div><dt class="font-semibold text-rose-700 inline">Alpa</dt> — hari kerja lewat tanpa absen dan tanpa pengajuan.</div>
+                <div><dt class="font-semibold text-amber-700 inline">Belum absen</dt> — hari ini, belum ada absen.</div>
+                <div><dt class="font-semibold text-indigo-700 inline">Buat pengajuan absen</dt> — absen hari itu belum lengkap; tombolnya membuka form pengajuan.</div>
+            </dl>
+        </details>
+
         {{-- Daftar per hari --}}
         <section class="card divide-y divide-slate-100 overflow-hidden">
             @forelse ($days as $day)
@@ -69,7 +84,11 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $tones[$day['tone']] }}">{{ $day['label'] }}</span>
                             @if ($day['pending'])
-                                <span class="text-xs text-amber-600">Menunggu review</span>
+                                <span class="text-xs text-amber-600">Menunggu persetujuan</span>
+                            @endif
+                            @if ($day['fixType'])
+                                <a href="{{ route('pengajuan.index', ['jenis' => 'koreksi', 'tanggal' => $day['date']->toDateString(), 'tipe' => $day['fixType']]) }}"
+                                    class="rounded-lg border border-indigo-200 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Buat pengajuan absen</a>
                             @endif
                         </div>
                         <p class="mt-1 text-xs text-slate-500">
@@ -85,9 +104,9 @@
             @empty
                 <p class="p-6 text-center text-sm text-slate-500">
                     @if ($filter === 'tanpa')
-                        Tidak ada hari tanpa absen di bulan ini.
+                        Tidak ada hari Alpa di bulan ini.
                     @else
-                        Belum ada absen di bulan ini.
+                        Belum ada riwayat absensi. Riwayat absensi Anda akan muncul setelah melakukan Work On.
                     @endif
                 </p>
             @endforelse

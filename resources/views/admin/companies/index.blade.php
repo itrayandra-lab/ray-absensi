@@ -19,7 +19,6 @@
                             <th>Kode</th>
                             <th>Nama</th>
                             <th>Kontak</th>
-                            <th>Cabang</th>
                             <th>Karyawan</th>
                             <th></th>
                         </tr>
@@ -30,11 +29,10 @@
                                 <td class="font-mono text-xs">{{ $company->code }}</td>
                                 <td class="font-medium">{{ $company->nama }}</td>
                                 <td>{{ $company->email ?? '-' }}<div class="text-xs text-slate-500">{{ $company->phone }}</div></td>
-                                <td>{{ $company->branches_count }}</td>
                                 <td>{{ $company->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap space-x-3">
                                     <a href="{{ route('admin.companies.edit', $company) }}" class="link">Edit</a>
-                                    <form method="POST" action="{{ route('admin.companies.destroy', $company) }}" class="inline" onsubmit="return confirm('Hapus perusahaan ini?')">
+                                    <form method="POST" action="{{ route('admin.companies.destroy', $company) }}" class="inline" data-confirm="Hapus perusahaan ini? Data yang dihapus tidak dapat dikembalikan." data-confirm-title="Hapus perusahaan" data-confirm-text="Hapus" data-confirm-tone="danger">
                                         @csrf @method('DELETE')
                                         <button class="link-danger">Hapus</button>
                                     </form>

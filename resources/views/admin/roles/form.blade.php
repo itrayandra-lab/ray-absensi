@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="page-title">{{ $role->exists ? 'Ubah role '.$role->name : 'Buat role' }}</h2>
+        <h2 class="page-title">{{ $role->exists ? 'Edit role '.$role->name : 'Buat role' }}</h2>
     </x-slot>
 
     <div>
@@ -25,7 +25,7 @@
                 @endif
 
                 <div>
-                    <p class="label">Permission</p>
+                    <p class="label">Hak akses</p>
                     <div class="mt-3 space-y-3">
                         @foreach ($permissions as $permission)
                             <label class="flex items-start gap-3 text-sm">

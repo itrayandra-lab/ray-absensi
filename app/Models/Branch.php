@@ -3,12 +3,10 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Cabang / titik lokasi absen. Bisa menerima beberapa perusahaan:
- * karyawan dari perusahaan yang terhubung boleh absen di sini.
+ * Cabang / titik lokasi absen. Karyawan yang boleh absen di sini diatur per karyawan (employee_branch_access).
  */
 class Branch extends Model
 {
@@ -21,11 +19,6 @@ class Branch extends Model
             'longitude' => 'float',
             'radius_meter' => 'integer',
         ];
-    }
-
-    public function companies(): BelongsToMany
-    {
-        return $this->belongsToMany(Company::class, 'branch_company');
     }
 
     public function employees(): HasMany

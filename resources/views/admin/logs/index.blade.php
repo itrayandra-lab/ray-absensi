@@ -1,15 +1,20 @@
 <x-app-layout>
     <x-slot name="header">
-        <div>
-            <h2 class="page-title">Log Absensi</h2>
-            <p class="text-sm text-slate-500">Catatan absen karyawan. Tiap baris adalah satu hari absen dengan jam masuk dan pulang.</p>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="page-title">Log Absensi</h2>
+                <p class="text-sm text-slate-500">Catatan absen karyawan. Tiap baris adalah satu hari absen dengan jam masuk dan pulang.</p>
+            </div>
+            @can('attendance.logs.export')
+                <a href="{{ route('admin.logs.export', request()->query()) }}" class="btn-secondary btn-sm">Export Excel</a>
+            @endcan
         </div>
     </x-slot>
 
     <div class="space-y-5">
         @include('admin.partials.flash')
 
-        <form method="GET" class="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end" data-live-filter>
+        <form method="GET" class="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end" data-live-filter>
             <div>
                 <label class="label">Dari</label>
                 <input type="date" name="from" value="{{ $from->toDateString() }}" class="input">
@@ -41,9 +46,6 @@
                 <label class="label">Cari karyawan</label>
                 <input id="log-q" type="search" name="q" value="{{ $q }}" placeholder="Nama atau ID karyawan" class="input">
             </div>
-            <div>
-                @include('admin.partials.per-page-select')
-            </div>
         </form>
 
         <div class="card overflow-x-auto">
@@ -51,12 +53,9 @@
                 <thead>
                     <tr>
                         <th>Tanggal</th>
-                        <th>Karyawan</th>
-                        <th>Cabang</th>
-                        <th>Masuk</th>
-                        <th>Pulang</th>
-                        <th>Status</th>
-                        <th>Keterangan</th>
+                        <th>Informasi absen</th>
+                        <th>Absen</th>
+                        <th>Status & durasi kerja</th>
                         <th>Aksi</th>
                     </tr>
                 </thead>
@@ -66,29 +65,29 @@
                             <td class="whitespace-nowrap">{{ $log->work_date->translatedFormat('d M Y') }}</td>
                             <td>
                                 <div class="font-medium">{{ $log->employee->name }}</div>
+                                <div class="text-xs text-slate-500">{{ $log->branch?->name ?? '-' }}</div>
                             </td>
-                            <td>{{ $log->branch?->name ?? '-' }}</td>
-                            <td class="whitespace-nowrap">
-                                @if ($log->check_in_at)
-                                    <span class="font-mono font-semibold">{{ $log->check_in_at->format('H:i') }}</span>
-                                    <div class="text-xs text-slate-500">{{ $log->check_in_distance_m !== null ? $log->check_in_distance_m.' m dari lokasi' : '' }}</div>
-                                    @if ($log->check_in_photo_path)
-                                        <a href="{{ asset('storage/'.$log->check_in_photo_path) }}" target="_blank" class="link text-xs">Lihat foto</a>
+                            <td class="whitespace-nowrap text-sm">
+                                <div>
+                                    <span class="text-xs text-slate-500">Masuk</span>
+                                    @if ($log->check_in_at)
+                                        <span class="font-mono font-semibold">{{ $log->check_in_at->format('H:i') }}</span>
+                                        @if ($log->check_in_distance_m !== null) <span class="text-xs text-slate-500">· {{ $log->check_in_distance_m }} m</span> @endif
+                                        @if ($log->check_in_photo_path) <a href="{{ asset('storage/'.$log->check_in_photo_path) }}" target="_blank" class="link text-xs">Foto</a> @endif
+                                    @else
+                                        <span class="text-slate-300">--:--</span>
                                     @endif
-                                @else
-                                    <span class="text-slate-300">--:--</span>
-                                @endif
-                            </td>
-                            <td class="whitespace-nowrap">
-                                @if ($log->check_out_at)
-                                    <span class="font-mono font-semibold">{{ $log->check_out_at->format('H:i') }}</span>
-                                    <div class="text-xs text-slate-500">{{ $log->check_out_distance_m !== null ? $log->check_out_distance_m.' m dari lokasi' : '' }}</div>
-                                    @if ($log->check_out_photo_path)
-                                        <a href="{{ asset('storage/'.$log->check_out_photo_path) }}" target="_blank" class="link text-xs">Lihat foto</a>
+                                </div>
+                                <div>
+                                    <span class="text-xs text-slate-500">Pulang</span>
+                                    @if ($log->check_out_at)
+                                        <span class="font-mono font-semibold">{{ $log->check_out_at->format('H:i') }}</span>
+                                        @if ($log->check_out_distance_m !== null) <span class="text-xs text-slate-500">· {{ $log->check_out_distance_m }} m</span> @endif
+                                        @if ($log->check_out_photo_path) <a href="{{ asset('storage/'.$log->check_out_photo_path) }}" target="_blank" class="link text-xs">Foto</a> @endif
+                                    @else
+                                        <span class="text-slate-300">--:--</span>
                                     @endif
-                                @else
-                                    <span class="text-slate-300">--:--</span>
-                                @endif
+                                </div>
                             </td>
                             <td>
                                 @php
@@ -99,25 +98,29 @@
                                     };
                                 @endphp
                                 <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $statusText[1] }}">{{ $statusText[0] }}</span>
-                            </td>
-                            <td class="max-w-xs text-xs">
+                                @if ($log->check_in_at && $log->check_out_at && $log->check_out_at->gte($log->check_in_at))
+                                    @php $menit = (int) $log->check_in_at->diffInMinutes($log->check_out_at); @endphp
+                                    <div class="mt-1 font-mono text-xs text-slate-600">Kerja {{ intdiv($menit, 60) }}j {{ str_pad($menit % 60, 2, '0', STR_PAD_LEFT) }}m</div>
+                                @endif
+                                <div class="mt-1 max-w-xs text-xs">
                                 @if ($log->flag_out_of_radius) <div class="text-rose-600">Di luar radius</div> @endif
-                                @if ($log->flag_missing_checkout) <div class="text-rose-600">Lupa check-out</div> @endif
+                                @if ($log->flag_missing_checkout) <div class="text-rose-600">Lupa Work Off</div> @endif
                                 @if ($log->approval_status === 'pending')
-                                    <div class="text-amber-700">Menunggu review</div>
+                                    <div class="text-amber-700">Menunggu persetujuan</div>
                                 @elseif ($log->approval_status === 'rejected')
                                     <div class="text-rose-600">Ditolak</div>
                                 @endif
                                 @if ($log->approval_note)
                                     <div class="text-slate-500">{{ $log->approval_note }}</div>
                                 @endif
+                                </div>
                             </td>
                             <td class="whitespace-nowrap text-right">
                                 @if ($log->approval_status === 'pending')
                                     <div class="mb-2 flex justify-end gap-1.5">
                                         <form method="POST" action="{{ route('admin.attendances.review', $log) }}">
                                             @csrf
-                                            <button name="decision" value="approved" class="btn-primary !px-2.5 !py-1.5 !text-xs">Approve</button>
+                                            <button name="decision" value="approved" class="btn-primary !px-2.5 !py-1.5 !text-xs">Setujui</button>
                                         </form>
                                         <form method="POST" action="{{ route('admin.attendances.review', $log) }}">
                                             @csrf
@@ -134,7 +137,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="py-10 text-center text-slate-500">Tidak ada log absensi pada filter ini.</td></tr>
+                        <tr><td colspan="5" class="py-10 text-center text-slate-500">Data tidak ditemukan. Coba gunakan filter lainnya.</td></tr>
                     @endforelse
                 </tbody>
             </table>

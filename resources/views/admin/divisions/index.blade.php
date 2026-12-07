@@ -30,7 +30,7 @@
                                 <td>{{ $division->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap space-x-3">
                                     <a href="{{ route('admin.divisions.edit', $division) }}" class="link">Edit</a>
-                                    <form method="POST" action="{{ route('admin.divisions.destroy', $division) }}" class="inline" onsubmit="return confirm('Hapus divisi ini?')">
+                                    <form method="POST" action="{{ route('admin.divisions.destroy', $division) }}" class="inline" data-confirm="Hapus divisi ini? Data yang dihapus tidak dapat dikembalikan." data-confirm-title="Hapus divisi" data-confirm-text="Hapus" data-confirm-tone="danger">
                                         @csrf @method('DELETE')
                                         <button class="link-danger">Hapus</button>
                                     </form>

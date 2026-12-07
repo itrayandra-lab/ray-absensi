@@ -68,17 +68,14 @@ class SubmissionFlowTest extends TestCase
         $this->assertSame(Attendance::APPROVAL_AUTO, $a->approval_status);
     }
 
-    public function test_check_in_at_location_not_permitted_is_flagged_for_home_branch(): void
+    public function test_check_in_at_location_not_permitted_is_rejected(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-30 08:00:00', 'Asia/Jakarta'));
         $employee = $this->employee();
 
-        // Di Site B, tapi tidak diizinkan untuk karyawan ini
-        $a = app(AttendanceService::class)->checkIn($employee, -6.3, 106.9, 'photo.jpg');
-
-        $this->assertSame($this->homeA->id, $a->branch_id);
-        $this->assertTrue($a->flag_out_of_radius);
-        $this->assertSame(Attendance::APPROVAL_PENDING, $a->approval_status);
+        // Di Site B, tapi tidak diizinkan untuk karyawan ini: di luar radius, jadi ditolak
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        app(AttendanceService::class)->checkIn($employee, -6.3, 106.9, 'photo.jpg');
     }
 
     public function test_approved_business_trip_bypasses_radius(): void
@@ -107,10 +104,9 @@ class SubmissionFlowTest extends TestCase
             'destination' => 'Surabaya', 'status' => 'pending',
         ]);
 
-        $a = app(AttendanceService::class)->checkIn($employee, -7.0, 110.0, 'photo.jpg');
-
-        $this->assertTrue($a->flag_out_of_radius);
-        $this->assertSame(Attendance::APPROVAL_PENDING, $a->approval_status);
+        // Dinas belum disetujui, jadi tidak ada pengecualian radius
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        app(AttendanceService::class)->checkIn($employee, -7.0, 110.0, 'photo.jpg');
     }
 
     public function test_check_in_on_holiday_is_flagged_for_review(): void

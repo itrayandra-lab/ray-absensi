@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\Attendance;
+use App\Models\AttendanceLock;
 use App\Models\Branch;
 use App\Models\BusinessTrip;
 use App\Models\Employee;
 use App\Models\Holiday;
+use App\Models\LocationEvent;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -22,7 +24,8 @@ class AttendanceService
     {
         $inside = [];
         $nearest = null;
-        foreach ($employee->allowedBranches() as $branch) {
+        $candidates = $employee->allowedBranches()->merge(LocationEvent::branchesOn(now()))->unique('id');
+        foreach ($candidates as $branch) {
             $distance = GeoService::distanceMeters($lat, $lng, $branch->latitude, $branch->longitude);
             if ($distance <= $branch->radius_meter) {
                 $inside[] = ['branch' => $branch, 'distance' => $distance, 'inRadius' => true];
@@ -58,17 +61,18 @@ class AttendanceService
     }
 
     /**
-     * Check-in karyawan. Absen di luar radius, di luar hari kerja, atau di hari libur tetap dicatat
-     * dengan flag dan masuk antrian review HR. Selama dinas yang disetujui, radius tidak dibatasi.
+     * Work On karyawan. Absen di luar radius, di luar hari kerja, atau di hari libur tetap dicatat
+     * dengan flag dan masuk antrean persetujuan HR. Selama dinas yang disetujui, radius tidak dibatasi.
      */
     public function checkIn(Employee $employee, float $lat, float $lng, string $photoPath): Attendance
     {
         $now = now();
         $today = $now->toDateString();
+        AttendanceLock::ensureOpen($now);
 
         $existing = Attendance::where('employee_id', $employee->id)->whereDate('work_date', $today)->first();
         if ($existing && $existing->check_in_at) {
-            throw ValidationException::withMessages(['check_in' => 'Anda sudah check-in hari ini.']);
+            throw ValidationException::withMessages(['check_in' => 'Anda sudah Work On hari ini.']);
         }
 
         $location = $this->resolveLocation($employee, $lat, $lng);
@@ -77,12 +81,9 @@ class AttendanceService
         $trip = $this->activeTrip($employee, $now);
         $rule = $schedule->dayRule($now->dayOfWeekIso);
 
-        $outOfRadius = ! $location['inRadius'] && ! $trip;
+        $this->assertInsideRadius($employee, $location, $trip, 'check_in');
 
         $reasons = [];
-        if ($outOfRadius) {
-            $reasons[] = "di luar radius ({$location['distance']} m dari {$branch->name}, batas {$branch->radius_meter} m)";
-        }
         if (! $rule && ! $trip) {
             $reasons[] = 'hari ini bukan hari kerja sesuai jadwal';
         }
@@ -112,9 +113,9 @@ class AttendanceService
             'check_in_distance_m' => $location['distance'],
             'check_in_photo_path' => $photoPath,
             'status' => $status,
-            'flag_out_of_radius' => $outOfRadius,
+            'flag_out_of_radius' => false,
             'approval_status' => $reasons ? Attendance::APPROVAL_PENDING : Attendance::APPROVAL_AUTO,
-            'approval_note' => $reasons ? 'Perlu review: '.implode('; ', $reasons) : ($trip ? 'Dinas: '.$trip->destination : null),
+            'approval_note' => $reasons ? 'Perlu persetujuan: '.implode('; ', $reasons) : ($trip ? 'Dinas: '.$trip->destination : null),
         ]);
         $attendance->save();
 
@@ -124,20 +125,26 @@ class AttendanceService
     public function checkOut(Employee $employee, float $lat, float $lng, string $photoPath): Attendance
     {
         $now = now();
+        AttendanceLock::ensureOpen($now);
         $attendance = Attendance::where('employee_id', $employee->id)
             ->whereDate('work_date', $now->toDateString())
             ->first();
 
-        if (! $attendance || ! $attendance->check_in_at) {
-            throw ValidationException::withMessages(['check_out' => 'Anda belum check-in hari ini.']);
-        }
-        if ($attendance->check_out_at) {
-            throw ValidationException::withMessages(['check_out' => 'Anda sudah check-out hari ini.']);
+        if ($attendance?->check_out_at) {
+            throw ValidationException::withMessages(['check_out' => 'Anda sudah Work Off hari ini.']);
         }
 
         $location = $this->resolveLocation($employee, $lat, $lng);
         $trip = $this->activeTrip($employee, $now);
-        $outOfRadius = ! $location['inRadius'] && ! $trip;
+        $this->assertInsideRadius($employee, $location, $trip, 'check_out');
+
+        // Lupa Work On: Work Off tetap dicatat. Work On diajukan lewat pengajuan absen, lalu menunggu HR.
+        $attendance ??= new Attendance(['employee_id' => $employee->id, 'work_date' => $now->toDateString()]);
+        $attendance->branch_id ??= $location['branch']->id;
+        if (! $attendance->check_in_at) {
+            $attendance->approval_status = Attendance::APPROVAL_PENDING;
+            $attendance->approval_note = 'Work On belum tercatat. Ajukan jam masuk lewat pengajuan absen.';
+        }
 
         $attendance->fill([
             'check_out_at' => $now,
@@ -148,16 +155,49 @@ class AttendanceService
             'flag_missing_checkout' => false,
         ]);
 
-        if ($outOfRadius) {
-            $note = "Check-out di luar radius ({$location['distance']} m dari {$location['branch']->name}, batas {$location['branch']->radius_meter} m)";
-            $attendance->flag_out_of_radius = true;
-            $attendance->approval_status = Attendance::APPROVAL_PENDING;
-            $attendance->approval_note = trim(($attendance->approval_note ? $attendance->approval_note.'; ' : '').$note);
-        }
-
         $attendance->save();
 
         return $attendance;
+    }
+
+    /**
+     * Cek lokasi sebelum foto, tanpa menyimpan absen. Aturannya sama dengan saat absen disimpan.
+     *
+     * @return array{ok: bool, alasan?: string, branch?: string, distance?: int}
+     */
+    public function verifyLocation(Employee $employee, float $lat, float $lng): array
+    {
+        try {
+            $location = $this->resolveLocation($employee, $lat, $lng);
+        } catch (ValidationException $e) {
+            return ['ok' => false, 'alasan' => 'Lokasi tidak ditemukan. Cabang absen Anda belum diatur, hubungi HR.'];
+        }
+
+        $branch = $location['branch'];
+        if ($location['inRadius'] || $this->activeTrip($employee, now()) || $employee->bebas_lokasi) {
+            return ['ok' => true, 'branch' => $branch->name, 'distance' => $location['distance']];
+        }
+
+        return [
+            'ok' => false,
+            'alasan' => "Anda berada di luar radius {$branch->name} ({$location['distance']} m, batas {$branch->radius_meter} m).",
+            'branch' => $branch->name,
+            'distance' => $location['distance'],
+        ];
+    }
+
+    /**
+     * Absen hanya boleh di dalam radius cabang. Dikecualikan: dinas yang disetujui,
+     * dan karyawan dengan "bebas lokasi" (mobile).
+     */
+    private function assertInsideRadius(Employee $employee, array $location, ?BusinessTrip $trip, string $key): void
+    {
+        if ($location['inRadius'] || $trip || $employee->bebas_lokasi) {
+            return;
+        }
+
+        $branch = $location['branch'];
+        throw ValidationException::withMessages([$key => "Anda di luar radius {$branch->name} ({$location['distance']} m, batas {$branch->radius_meter} m). Absen hanya bisa dilakukan di lokasi kerja yang ditentukan."]);
     }
 
     private function holidayName(Carbon $date, ?int $branchId): ?string

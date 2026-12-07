@@ -87,6 +87,12 @@ class User extends Authenticatable
         });
     }
 
+    /** Email reset password memakai teks Bahasa Indonesia. */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\ResetPasswordNotification($token));
+    }
+
     /**
      * Halaman awal setelah login (Home) untuk semua user.
      */

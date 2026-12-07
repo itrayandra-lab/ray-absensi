@@ -13,7 +13,7 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
-/** Kelola role dan permission. Dibatasi permission roles.manage. */
+/** kelola role dan hak akses. Dibatasi permission roles.manage. */
 class RoleController extends Controller
 {
     public function index(Request $request): View
@@ -25,7 +25,7 @@ class RoleController extends Controller
         );
         $roles = ListQuery::paginate($query, $request);
 
-        return view('admin.roles.index', compact('roles'));
+        return view('admin.roles.index', ['roles' => $roles, 'descriptions' => AccessCatalog::permissions()]);
     }
 
     public function create(): View
@@ -59,7 +59,7 @@ class RoleController extends Controller
     public function edit(Role $role): View|RedirectResponse
     {
         if ($role->name === User::ROLE_SUPER_ADMIN) {
-            return redirect()->route('admin.roles.index')->with('error', 'Role Super Admin selalu memiliki semua permission dan tidak bisa diubah.');
+            return redirect()->route('admin.roles.index')->with('error', 'Role Super Admin selalu memiliki semua hak akses dan tidak bisa diubah.');
         }
 
         return view('admin.roles.form', [
@@ -85,12 +85,12 @@ class RoleController extends Controller
         $newPermissions = $data['permissions'] ?? [];
         if ($request->user()->hasRole($role->name) && ! in_array('roles.manage', $newPermissions, true)
             && $request->user()->can('roles.manage')) {
-            return back()->withInput()->with('error', 'Anda tidak bisa mencabut permission roles.manage dari role Anda sendiri.');
+            return back()->withInput()->with('error', 'Anda tidak bisa mencabut hak akses roles.manage dari role Anda sendiri.');
         }
 
         $role->syncPermissions($newPermissions);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        return redirect()->route('admin.roles.index')->with('status', "Permission role {$role->name} diperbarui.");
+        return redirect()->route('admin.roles.index')->with('status', "Hak akses role {$role->name} diperbarui.");
     }
 }

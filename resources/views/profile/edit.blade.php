@@ -15,11 +15,15 @@
             <div class="min-w-0">
                 <h3 class="truncate text-lg font-bold text-slate-900">{{ $user->name }}</h3>
                 <p class="truncate text-sm text-slate-500">{{ $user->email }}</p>
-                <p class="text-xs text-slate-400">{{ $roleLabel }}{{ $employee ? ' · ID karyawan '.$employee->employee_code : '' }}</p>
+                <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                    <span class="inline-flex rounded-full bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-700">{{ $roleLabel }}</span>
+                    @if ($employee)<span class="font-mono text-slate-500">ID {{ $employee->employee_code }}</span>@endif
+                </div>
             </div>
         </section>
 
         {{-- Daftar menu --}}
+        <p class="px-1 -mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400 sm:px-0">Akun</p>
         <section class="-mx-4 divide-y divide-slate-100 bg-white sm:mx-0 sm:overflow-hidden sm:rounded-2xl sm:shadow-sm sm:ring-1 sm:ring-slate-200/70">
             @can('dashboard.view')
                 <a href="{{ route('dashboard') }}" class="{{ $rowClass }}">
@@ -35,7 +39,7 @@
             <a href="{{ route('profile.account') }}" class="{{ $rowClass }}">
                 <span class="{{ $iconClass }} bg-indigo-50 text-indigo-600"><x-icon name="user" class="h-5 w-5" /></span>
                 <span class="min-w-0 flex-1">
-                    <span class="block font-semibold text-slate-900">Ubah profil</span>
+                    <span class="block font-semibold text-slate-900">Edit profil</span>
                     <span class="block text-sm text-slate-500">Nama dan email akun</span>
                 </span>
                 <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />
@@ -63,13 +67,14 @@
         </section>
 
         {{-- Logout --}}
+        <p class="px-1 -mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400 sm:px-0">Sesi</p>
         <section class="-mx-4 bg-white sm:mx-0 sm:overflow-hidden sm:rounded-2xl sm:shadow-sm sm:ring-1 sm:ring-slate-200/70">
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit" class="{{ $rowClass }} w-full text-left">
                     <span class="{{ $iconClass }} bg-rose-50 text-rose-600"><x-icon name="logout" class="h-5 w-5" /></span>
                     <span class="min-w-0 flex-1">
-                        <span class="block font-semibold text-rose-600">Logout</span>
+                        <span class="block font-semibold text-rose-600">Keluar</span>
                         <span class="block text-sm text-slate-500">Keluar dari akun ini</span>
                     </span>
                 </button>

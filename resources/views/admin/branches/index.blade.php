@@ -16,7 +16,6 @@
                 <table class="table-modern">
                     <thead>
                         <tr>
-                            <th>Perusahaan</th>
                             <th>Nama</th>
                             <th>Koordinat</th>
                             <th>Radius</th>
@@ -27,14 +26,13 @@
                     <tbody>
                         @forelse ($branches as $branch)
                             <tr>
-                                <td>{{ $branch->companies->pluck('nama')->implode(', ') ?: '-' }}</td>
                                 <td>{{ $branch->name }}<div class="text-xs text-slate-500">{{ $branch->address }}</div></td>
                                 <td>{{ $branch->latitude }}, {{ $branch->longitude }}</td>
                                 <td>{{ $branch->radius_meter }} m</td>
                                 <td>{{ $branch->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap space-x-3">
                                     <a href="{{ route('admin.branches.edit', $branch) }}" class="link">Edit</a>
-                                    <form method="POST" action="{{ route('admin.branches.destroy', $branch) }}" class="inline" onsubmit="return confirm('Hapus cabang ini?')">
+                                    <form method="POST" action="{{ route('admin.branches.destroy', $branch) }}" class="inline" data-confirm="Hapus cabang ini? Data yang dihapus tidak dapat dikembalikan." data-confirm-title="Hapus cabang" data-confirm-text="Hapus" data-confirm-tone="danger">
                                         @csrf @method('DELETE')
                                         <button class="link-danger">Hapus</button>
                                     </form>

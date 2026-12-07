@@ -26,7 +26,7 @@
                             </label>
                         @endforeach
                     </div>
-                    <p class="hint mt-2">Permission setiap role diatur di menu Role & Permission.</p>
+                    <p class="hint mt-2">Hak akses setiap role diatur di menu Role & Hak Akses.</p>
                 </div>
 
                 <div>
@@ -37,14 +37,14 @@
                             <option value="{{ $branch->id }}" @selected(old('branch_id', $user->branch_id) == $branch->id)>{{ $branch->name }}</option>
                         @endforeach
                     </select>
-                    <p class="hint mt-2">Dipakai untuk admin cabang. User dengan akses semua cabang tidak perlu cabang.</p>
+                    <p class="hint mt-2">Dipakai untuk admin cabang. Pengguna dengan akses semua cabang tidak perlu cabang.</p>
                 </div>
 
                 <div class="space-y-3 border-t border-slate-100 pt-5">
                     <p class="label">Reset password</p>
                     <input type="password" name="password" placeholder="Password baru (kosongkan jika tidak diubah)" class="input" autocomplete="new-password">
                     <input type="password" name="password_confirmation" placeholder="Ulangi password baru" class="input" autocomplete="new-password">
-                    <p class="hint">Minimal 8 karakter. Sampaikan password baru ke user lewat jalur yang aman.</p>
+                    <p class="hint">Minimal 8 karakter. Sampaikan password baru ke pengguna lewat jalur yang aman.</p>
                 </div>
 
                 <div class="flex gap-3">

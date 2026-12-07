@@ -52,7 +52,7 @@
                     </select>
                 </div>
                 <div>
-                    <label class="label">Status approval</label>
+                    <label class="label">Status persetujuan</label>
                     <select name="approval_status" class="input">
                         @foreach ($approvals as $value => $label)
                             <option value="{{ $value }}" @selected(old('approval_status', $log->approval_status) === $value)>{{ $label }}</option>
@@ -62,7 +62,7 @@
             </div>
 
             <div>
-                <label class="label">Catatan approval</label>
+                <label class="label">Catatan persetujuan</label>
                 <input name="approval_note" value="{{ old('approval_note', $log->approval_note) }}" class="input">
                 <x-input-error :messages="$errors->get('approval_note')" class="mt-1.5" />
             </div>

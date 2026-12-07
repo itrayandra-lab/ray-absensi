@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="page-title">Template Jam Kerja</h2>
+            <h2 class="page-title">Pengaturan Jam Kerja</h2>
             <a href="{{ route('admin.work-schedules.create') }}" class="btn-primary">+ Template</a>
         </div>
     </x-slot>
@@ -32,7 +32,7 @@
                                 <td>{{ $schedule->employees_count }} karyawan</td>
                                 <td class="text-right whitespace-nowrap space-x-3">
                                     <a href="{{ route('admin.work-schedules.edit', $schedule) }}" class="link">Edit</a>
-                                    <form method="POST" action="{{ route('admin.work-schedules.destroy', $schedule) }}" class="inline" onsubmit="return confirm('Hapus template ini?')">
+                                    <form method="POST" action="{{ route('admin.work-schedules.destroy', $schedule) }}" class="inline" data-confirm="Hapus template ini? Data yang dihapus tidak dapat dikembalikan." data-confirm-title="Hapus template" data-confirm-text="Hapus" data-confirm-tone="danger">
                                         @csrf @method('DELETE')
                                         <button class="link-danger">Hapus</button>
                                     </form>

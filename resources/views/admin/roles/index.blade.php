@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="page-title">Role & Permission</h2>
+        <h2 class="page-title">Role & Hak Akses</h2>
     </x-slot>
 
     <div>
@@ -18,8 +18,8 @@
                     <thead>
                         <tr>
                             <th>Role</th>
-                            <th>Jumlah user</th>
-                            <th>Permission</th>
+                            <th>Jumlah pengguna</th>
+                            <th>Hak akses</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -30,14 +30,14 @@
                                 <td>{{ $role->users_count }}</td>
                                 <td class="text-xs text-slate-600">
                                     @if ($role->name === 'super_admin')
-                                        Semua permission (dikunci)
+                                        Semua hak akses (dikunci)
                                     @else
-                                        {{ $role->permissions->pluck('name')->implode(', ') ?: 'Tanpa permission' }}
+                                        {{ $role->permissions->map(fn ($p) => $descriptions[$p->name] ?? $p->name)->implode(', ') ?: 'Tanpa hak akses' }}
                                     @endif
                                 </td>
                                 <td class="text-right">
                                     @if ($role->name !== 'super_admin')
-                                        <a href="{{ route('admin.roles.edit', $role) }}" class="link text-sm">Ubah</a>
+                                        <a href="{{ route('admin.roles.edit', $role) }}" class="link text-sm">Edit</a>
                                     @endif
                                 </td>
                             </tr>

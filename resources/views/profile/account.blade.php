@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        @include('profile.partials.back-header', ['title' => 'Ubah profil'])
+        @include('profile.partials.back-header', ['title' => 'Edit profil'])
     </x-slot>
 
     <div class="mx-auto max-w-2xl space-y-5">

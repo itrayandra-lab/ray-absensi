@@ -11,31 +11,45 @@
 
     {{-- Menu --}}
     <nav class="flex-1 overflow-y-auto px-3 pb-4">
-        <x-nav-item :href="route('home')" icon="home" :active="request()->routeIs('home')">Beranda</x-nav-item>
+        <x-nav-item :href="route('home')" icon="home" :active="request()->routeIs('home')">Home</x-nav-item>
 
         @if ($user->employee)
-            <x-nav-item :href="route('absen.show')" icon="clock" :active="request()->routeIs('absen.*')">Absen Saya</x-nav-item>
+            <x-nav-item :href="route('riwayat.index')" icon="clock" :active="request()->routeIs('riwayat.*')">Absensi</x-nav-item>
             <x-nav-item :href="route('pengajuan.index')" icon="inbox" :active="request()->routeIs('pengajuan.*')">Pengajuan Saya</x-nav-item>
         @endif
 
         @if ($user->isAdmin())
+            @can('dashboard.view')
+                <x-nav-item :href="route('dashboard')" icon="chart" :active="request()->routeIs('dashboard')">Dashboard</x-nav-item>
+            @endcan
             <div class="nav-section">Absensi</div>
             @can('attendance.review')
-                <x-nav-item :href="route('admin.attendances.index', ['filter' => 'pending'])" icon="clipboard" :active="request()->routeIs('admin.attendances.*')" :badge="$pendingAttendance ?? 0">Review Absensi</x-nav-item>
+                <x-nav-item :href="route('admin.attendances.index', ['filter' => 'pending'])" icon="clipboard" :active="request()->routeIs('admin.attendances.*')" :badge="$pendingAttendance ?? 0">Persetujuan Absensi</x-nav-item>
             @endcan
-            @can('submissions.review')
+            @canany(['submissions.review', 'overtime.review'])
                 <x-nav-item :href="route('admin.pengajuan.index')" icon="inbox" :active="request()->routeIs('admin.pengajuan.*')" :badge="$pendingSubmissions ?? 0">Persetujuan</x-nav-item>
             @endcan
             @can('attendance.logs.view')
                 <x-nav-item :href="route('admin.logs.index')" icon="clock" :active="request()->routeIs('admin.logs.*')">Log Absensi</x-nav-item>
             @endcan
             @can('reports.view')
-                <x-nav-item :href="route('admin.reports.index')" icon="chart" :active="request()->routeIs('admin.reports.*')">Rekap Bulanan</x-nav-item>
+                <x-nav-item :href="route('admin.reports.index')" icon="chart" :active="request()->routeIs('admin.reports.index')">Rekap Bulanan</x-nav-item>
+            @endcan
+            @can('attendance.lock')
+                <x-nav-item :href="route('admin.locks.index')" icon="lock" :active="request()->routeIs('admin.locks.*')">Kunci Absensi</x-nav-item>
             @endcan
 
-            @can('employees.manage')
+            @canany(['employees.manage', 'announcements.manage', 'attendance.location_events'])
                 <div class="nav-section">Data</div>
+            @endcanany
+            @can('employees.manage')
                 <x-nav-item :href="route('admin.employees.index')" icon="users" :active="request()->routeIs('admin.employees.*')">Karyawan</x-nav-item>
+            @endcan
+            @can('announcements.manage')
+                <x-nav-item :href="route('admin.announcements.index')" icon="clipboard" :active="request()->routeIs('admin.announcements.*')">Pengumuman</x-nav-item>
+            @endcan
+            @can('attendance.location_events')
+                <x-nav-item :href="route('admin.location-events.index')" icon="pin" :active="request()->routeIs('admin.location-events.*')">Event</x-nav-item>
             @endcan
 
             @canany(['branches.manage', 'master.manage', 'holidays.manage'])
@@ -64,7 +78,7 @@
                 <x-nav-item :href="route('admin.users.index')" icon="users" :active="request()->routeIs('admin.users.*')">Pengguna &amp; Akses</x-nav-item>
             @endcan
             @can('roles.manage')
-                <x-nav-item :href="route('admin.roles.index')" icon="briefcase" :active="request()->routeIs('admin.roles.*')">Role &amp; Permission</x-nav-item>
+                <x-nav-item :href="route('admin.roles.index')" icon="briefcase" :active="request()->routeIs('admin.roles.*')">Role &amp; Hak Akses</x-nav-item>
             @endcan
         @endif
     </nav>

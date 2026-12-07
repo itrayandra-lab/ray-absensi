@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Attendance;
 use App\Models\AttendanceCorrection;
+use App\Models\AttendanceLock;
 use App\Models\BusinessTrip;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
@@ -19,21 +20,35 @@ class SubmissionService
 {
     public function approveCorrection(AttendanceCorrection $correction, User $reviewer, ?string $note): void
     {
+        // Pengajuan yang masuk sebelum kunci terakhir tetap diproses (approval yang sudah berjalan)
+        if (AttendanceLock::blocks($correction->work_date, $correction->created_at)) {
+            throw ValidationException::withMessages([
+                'correction' => 'Tanggal ini sudah dikunci. Pengajuan absen tidak bisa disetujui lagi.',
+            ]);
+        }
+
         $employee = $correction->employee;
         $date = $correction->work_date->toDateString();
         $schedule = $employee->workSchedule;
         $rule = $schedule?->dayRule($correction->work_date->dayOfWeekIso);
 
-        $attendance = Attendance::firstOrNew([
-            'employee_id' => $employee->id,
-            'work_date' => $date,
-        ]);
+        // whereDate: kolom tanggal bisa tersimpan dengan jam (00:00:00) tergantung driver database
+        $attendance = Attendance::where('employee_id', $employee->id)
+            ->whereDate('work_date', $date)
+            ->first() ?? new Attendance(['employee_id' => $employee->id, 'work_date' => $date]);
         // Cabang diambil dari cabang utama karyawan (bisa diturunkan dari perusahaan).
         // Kolom branch_id wajib diisi, jadi tanpa cabang koreksi ditolak dengan pesan jelas.
         $attendance->branch_id = $attendance->branch_id ?: $employee->homeBranch()?->id;
         if (! $attendance->branch_id) {
             throw ValidationException::withMessages([
                 'correction' => 'Karyawan belum punya cabang absen. Atur cabang atau perusahaannya dulu.',
+            ]);
+        }
+
+        // Jam pulang tanpa jam masuk tidak boleh masuk data: karyawan yang lupa Work On harus mengajukan keduanya
+        if ($correction->claimed_check_out && ! $correction->claimed_check_in && ! $attendance->check_in_at) {
+            throw ValidationException::withMessages([
+                'correction' => 'Jam pulang tidak bisa disetujui tanpa jam masuk. Minta karyawan mengajukan tipe "keduanya".',
             ]);
         }
 
@@ -52,7 +67,7 @@ class SubmissionService
         }
 
         $attendance->approval_status = Attendance::APPROVAL_APPROVED;
-        $attendance->approval_note = 'Koreksi disetujui: '.$correction->reason.($note ? ' ('.$note.')' : '');
+        $attendance->approval_note = 'Pengajuan absen disetujui: '.$correction->reason.($note ? ' ('.$note.')' : '');
         $attendance->save();
 
         $correction->update([

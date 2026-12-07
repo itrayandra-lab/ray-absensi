@@ -27,7 +27,6 @@
                     <label class="label" for="rep-q">Cari</label>
                     <input id="rep-q" type="search" name="q" value="{{ request('q') }}" placeholder="Nama, ID karyawan, atau cabang" class="input">
                 </div>
-                @include('admin.partials.per-page-select')
                 <a href="{{ route('admin.reports.export', ['month' => $month, 'branch_id' => $branchId]) }}"
                     class="btn-success">Export Excel</a>
             </form>
@@ -36,54 +35,59 @@
                 <table class="table-modern">
                     <thead>
                         <tr>
-                            <th>Kode</th>
-                            <th>Nama</th>
-                            <th>Perusahaan</th>
-                            <th>Cabang</th>
-                            <th>Divisi</th>
-                            <th>Jabatan</th>
-                            <th>Template</th>
-                            <th class="text-right">Hari kerja</th>
-                            <th class="text-right">Hadir</th>
-                            <th class="text-right">Tepat waktu</th>
-                            <th class="text-right">Terlambat</th>
-                            <th class="text-right">Dinas</th>
-                            <th class="text-right">Izin/Cuti/Sakit</th>
-                            <th class="text-right">Alpha</th>
-                            <th class="text-right">Luar radius</th>
-                            <th class="text-right">Lupa out</th>
-                            <th class="text-right">Menunggu review</th>
+                            <th class="sticky left-0 z-[2] bg-slate-50">Karyawan</th>
+                            <th>Perusahaan & cabang</th>
+                            <th>Divisi, jabatan & jam kerja</th>
+                            <th>Kehadiran</th>
+                            <th class="text-right">Alpa</th>
+                            <th class="text-right">Lembur (jam)</th>
+                            <th>Catatan</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($rows as $r)
-                            <tr>
-                                <td>{{ $r['employee_code'] }}</td>
-                                <td>{{ $r['name'] }}</td>
-                                <td>{{ $r['company'] }}</td>
-                                <td>{{ $r['branch'] }}</td>
-                                <td>{{ $r['division'] }}</td>
-                                <td>{{ $r['position'] }}</td>
-                                <td>{{ $r['schedule'] }}</td>
-                                <td class="text-right">{{ $r['work_days'] }}</td>
-                                <td class="text-right">{{ $r['present'] }}</td>
-                                <td class="text-right">{{ $r['on_time'] }}</td>
-                                <td class="text-right">{{ $r['late'] }}</td>
-                                <td class="text-right">{{ $r['dinas'] }}</td>
-                                <td class="text-right">{{ $r['leave'] }}</td>
+                            <tr class="align-top">
+                                <td class="sticky left-0 z-[1] bg-white whitespace-nowrap">
+                                    <div class="font-medium">{{ $r['name'] }}</div>
+                                    <div class="font-mono text-xs text-slate-500">{{ $r['employee_code'] }}</div>
+                                </td>
+                                <td>
+                                    <div>{{ $r['company'] ?: '-' }}</div>
+                                    <div class="text-xs text-slate-500">{{ $r['branch'] ?: '-' }}</div>
+                                </td>
+                                <td>
+                                    <div>{{ collect([$r['division'], $r['position']])->filter()->implode(' · ') ?: '-' }}</div>
+                                    <div class="text-xs text-slate-500">{{ $r['schedule'] ?: '-' }}</div>
+                                </td>
+                                <td class="whitespace-nowrap">
+                                    <div>Hadir <span class="font-semibold">{{ $r['present'] }}</span> dari {{ $r['work_days'] }} hari</div>
+                                    <div class="text-xs text-slate-500">Tepat waktu {{ $r['on_time'] }} · Terlambat {{ $r['late'] }} · Dinas {{ $r['dinas'] }} · Izin & Cuti {{ $r['leave'] }}</div>
+                                </td>
                                 <td class="text-right {{ $r['alpha'] ? 'text-rose-600 font-semibold' : '' }}">{{ $r['alpha'] }}</td>
-                                <td class="text-right">{{ $r['out_of_radius'] }}</td>
-                                <td class="text-right">{{ $r['missing_checkout'] }}</td>
-                                <td class="text-right">{{ $r['pending_review'] }}</td>
+                                <td class="text-right">{{ rtrim(rtrim(number_format($r['overtime_hours'], 2), '0'), '.') ?: '0' }}</td>
+                                <td class="text-xs">
+                                    @php
+                                        $catatan = collect([
+                                            $r['out_of_radius'] ? "Luar radius {$r['out_of_radius']}" : null,
+                                            $r['missing_checkout'] ? "Lupa Work Off {$r['missing_checkout']}" : null,
+                                            $r['pending_review'] ? "Menunggu persetujuan {$r['pending_review']}" : null,
+                                        ])->filter();
+                                    @endphp
+                                    @forelse ($catatan as $baris)
+                                        <div class="text-amber-700">{{ $baris }}</div>
+                                    @empty
+                                        <span class="text-slate-300">–</span>
+                                    @endforelse
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="17" class="py-10 text-center text-slate-500">Belum ada karyawan.</td></tr>
+                            <tr><td colspan="7" class="py-10 text-center text-slate-500">Belum ada karyawan.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
                 @include('admin.partials.list-footer', ['rows' => $rows])
             </div>
-            <p class="text-xs text-slate-500">Alpha = hari kerja yang sudah lewat tanpa check-in, bukan hari libur, dinas, atau izin/cuti/sakit yang disetujui.</p>
+            <p class="text-xs text-slate-500">Alpa = hari kerja yang sudah lewat tanpa Work On, bukan hari libur, dinas, atau izin/cuti/sakit yang disetujui.</p>
         </div>
     </div>
 </x-app-layout>

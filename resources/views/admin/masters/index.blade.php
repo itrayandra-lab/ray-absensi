@@ -28,7 +28,7 @@
                                 <td>{{ $item->employees_count }}</td>
                                 <td class="text-right whitespace-nowrap space-x-3">
                                     <a href="{{ route($routePrefix.'.edit', $item) }}" class="link">Edit</a>
-                                    <form method="POST" action="{{ route($routePrefix.'.destroy', $item) }}" class="inline" onsubmit="return confirm('Hapus data ini?')">
+                                    <form method="POST" action="{{ route($routePrefix.'.destroy', $item) }}" class="inline" data-confirm="Hapus data ini? Data yang dihapus tidak dapat dikembalikan." data-confirm-title="Hapus data" data-confirm-text="Hapus" data-confirm-tone="danger">
                                         @csrf @method('DELETE')
                                         <button class="link-danger">Hapus</button>
                                     </form>

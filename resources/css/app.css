@@ -42,6 +42,18 @@
     .table-modern tbody td { @apply px-4 py-3 text-slate-700; }
     .table-modern th.text-right, .table-modern td.text-right { text-align: right; }
 
+    /* HP (<768px): setiap baris jadi kartu, label kolom dari data-label (diisi app.js dari header) */
+    @media (max-width: 767px) {
+        .table-modern thead { @apply sr-only; }
+        .table-modern, .table-modern tbody, .table-modern tr, .table-modern td { @apply block; }
+        .table-modern tbody tr { @apply px-4 py-3; }
+        .table-modern tbody tr:first-child { border-top: 0; }
+        .table-modern tbody td { @apply flex items-start justify-between gap-4 px-0 py-1.5; text-align: right; }
+        .table-modern tbody td[data-label]:not([data-label=""])::before { content: attr(data-label); @apply shrink-0 pt-0.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-400; }
+        .table-modern tbody td[data-label=""] { @apply justify-end; }
+        .table-modern tbody td[colspan] { @apply block px-0 text-center; }
+    }
+
     /* Badges */
     .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset; }
     .badge-green { @apply badge bg-emerald-50 text-emerald-700 ring-emerald-600/20; }

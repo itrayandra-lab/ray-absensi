@@ -95,18 +95,14 @@ class AttendanceFlowTest extends TestCase
         $this->assertSame(Attendance::STATUS_LATE, $a->status);
     }
 
-    public function test_check_in_outside_radius_is_recorded_but_flagged_for_review(): void
+    public function test_check_in_outside_radius_is_rejected(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-30 08:00:00', 'Asia/Jakarta'));
         $employee = $this->employee($this->pabrik);
 
         // ±1 km dari cabang, jauh di luar radius 100 m
-        $a = app(AttendanceService::class)->checkIn($employee, -6.2, 106.81, 'photo.jpg');
-
-        $this->assertTrue($a->flag_out_of_radius);
-        $this->assertSame(Attendance::APPROVAL_PENDING, $a->approval_status);
-        $this->assertStringContainsString('di luar radius', $a->approval_note);
-        $this->assertNotNull($a->check_in_at, 'absen luar radius tetap tercatat');
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        app(AttendanceService::class)->checkIn($employee, -6.2, 106.81, 'photo.jpg');
     }
 
     public function test_sunday_check_in_is_flagged_for_marketing_not_for_pabrik(): void
@@ -132,13 +128,16 @@ class AttendanceFlowTest extends TestCase
         $service->checkIn($employee, -6.2, 106.8, 'photo.jpg');
     }
 
-    public function test_check_out_before_check_in_is_rejected(): void
+    public function test_check_out_without_check_in_is_recorded_and_waits_for_hr(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-30 16:00:00', 'Asia/Jakarta'));
         $employee = $this->employee($this->pabrik);
 
-        $this->expectException(ValidationException::class);
-        app(AttendanceService::class)->checkOut($employee, -6.2, 106.8, 'photo.jpg');
+        $attendance = app(AttendanceService::class)->checkOut($employee, -6.2, 106.8, 'photo.jpg');
+
+        $this->assertNull($attendance->check_in_at);
+        $this->assertNotNull($attendance->check_out_at);
+        $this->assertSame(Attendance::APPROVAL_PENDING, $attendance->approval_status);
     }
 
     public function test_each_day_in_template_can_have_its_own_hours(): void

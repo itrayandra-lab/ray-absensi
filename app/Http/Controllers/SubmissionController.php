@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\AttendanceCorrection;
 use App\Models\BusinessTrip;
 use App\Models\LeaveRequest;
+use App\Models\OvertimeRequest;
+use App\Services\LeaveBalanceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -20,8 +22,18 @@ class SubmissionController extends Controller
             return redirect()->route('home')->with('error', 'Akun Anda belum terhubung ke data karyawan.');
         }
 
+        // Diisi otomatis dari tombol "Ajukan koreksi" di riwayat atau notifikasi
+        $prefill = [
+            'tanggal' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('tanggal')) ? $request->query('tanggal') : null,
+            'tipe' => in_array($request->query('tipe'), ['check_in', 'check_out', 'both'], true) ? $request->query('tipe') : null,
+        ];
+
         return view('pengajuan.index', [
             'employee' => $employee,
+            'overtimes' => OvertimeRequest::where('employee_id', $employee->id)->latest('work_date')->limit(20)->get(),
+            'leaveQuota' => (int) config('attendance.leave_quota_days'),
+            'leaveRemaining' => app(LeaveBalanceService::class)->remaining($employee, now()->year),
+            'prefill' => $prefill,
             'corrections' => AttendanceCorrection::where('employee_id', $employee->id)->latest('work_date')->limit(20)->get(),
             'trips' => BusinessTrip::where('employee_id', $employee->id)->latest('start_date')->limit(20)->get(),
             'leaves' => LeaveRequest::where('employee_id', $employee->id)->latest('start_date')->limit(20)->get(),
@@ -44,7 +56,7 @@ class SubmissionController extends Controller
             'attachment' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,pdf'],
         ], [
             'work_date.after_or_equal' => "Pengajuan hanya bisa untuk tanggal dalam sebulan terakhir, sampai hari ini.",
-            'work_date.before' => 'Koreksi untuk hari ini tidak perlu diajukan, lakukan absen biasa.',
+            'work_date.before' => 'Absen hari ini tidak perlu diajukan, lakukan absen biasa.',
         ]);
 
         AttendanceCorrection::create([
@@ -57,7 +69,7 @@ class SubmissionController extends Controller
             'attachment_path' => $request->file('attachment')?->store('submissions/corrections', 'public'),
         ]);
 
-        return redirect()->route('pengajuan.index', ['jenis' => 'koreksi'])->with('status', 'Pengajuan koreksi absen dikirim. Menunggu persetujuan.');
+        return redirect()->route('pengajuan.index', ['jenis' => 'koreksi'])->with('status', 'Pengajuan absen dikirim. Menunggu persetujuan.');
     }
 
     public function storeTrip(Request $request): RedirectResponse
@@ -88,6 +100,17 @@ class SubmissionController extends Controller
             'attachment' => ['nullable', 'file', 'max:5120', 'mimes:jpg,jpeg,png,pdf'],
         ]);
 
+        // Cuti mengurangi saldo tahunan. Izin dan sakit tidak.
+        if ($data['type'] === 'cuti') {
+            $start = Carbon::parse($data['start_date']);
+            $requested = app(LeaveBalanceService::class)->countDays($employee, $start, Carbon::parse($data['end_date']));
+            $remaining = app(LeaveBalanceService::class)->remaining($employee, $start->year);
+
+            if ($requested > $remaining) {
+                return back()->withInput()->withErrors(['end_date' => "Sisa cuti Anda {$remaining} hari, pengajuan ini {$requested} hari kerja."]);
+            }
+        }
+
         LeaveRequest::create([
             'employee_id' => $employee->id,
             'type' => $data['type'],
@@ -98,6 +121,43 @@ class SubmissionController extends Controller
         ]);
 
         return redirect()->route('pengajuan.index', ['jenis' => 'cuti'])->with('status', 'Pengajuan '.LeaveRequest::TYPES[$data['type']].' dikirim. Menunggu persetujuan.');
+    }
+
+    public function storeOvertime(Request $request): RedirectResponse
+    {
+        $employee = $this->employeeOrFail($request);
+        $minDate = now()->subMonths(config('attendance.submission_back_months'))->toDateString();
+
+        $data = $request->validate([
+            'work_date' => ['required', 'date', 'after_or_equal:'.$minDate, 'before_or_equal:today'],
+            'start_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['required', 'date_format:H:i'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $minutes = $this->minutesBetween($data['start_time'], $data['end_time']);
+        if ($minutes <= 0) {
+            return back()->withInput()->withErrors(['end_time' => 'Jam selesai harus setelah jam mulai. Lembur yang melewati tengah malam belum didukung.']);
+        }
+
+        OvertimeRequest::create([
+            'employee_id' => $employee->id,
+            'work_date' => $data['work_date'],
+            'start_time' => $data['start_time'],
+            'end_time' => $data['end_time'],
+            'hours' => round($minutes / 60, 2),
+            'reason' => $data['reason'],
+        ]);
+
+        return redirect()->route('pengajuan.index', ['jenis' => 'lembur'])->with('status', 'Pengajuan lembur dikirim. Menunggu persetujuan.');
+    }
+
+    private function minutesBetween(string $start, string $end): int
+    {
+        [$sh, $sm] = array_map('intval', explode(':', $start));
+        [$eh, $em] = array_map('intval', explode(':', $end));
+
+        return ($eh * 60 + $em) - ($sh * 60 + $sm);
     }
 
     private function employeeOrFail(Request $request)

@@ -68,23 +68,47 @@
                 {{-- Pengaturan absensi --}}
                 <section class="space-y-4 border-t border-slate-100 pt-6">
                     <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Absensi</h3>
-                    <div class="rounded-2xl bg-slate-50 p-4 text-sm">
-                        <p class="font-medium text-slate-800">Cabang absen mengikuti perusahaan</p>
-                        <p class="mt-1 text-slate-500">Karyawan otomatis boleh absen di setiap cabang yang menerima perusahaannya. Tidak perlu diatur satu per satu.</p>
-                        @php $companyBranches = $employee->exists ? $employee->companyBranches() : collect(); @endphp
-                        <p class="mt-2 text-slate-700">
-                            @if ($companyBranches->isNotEmpty())
-                                <span class="font-semibold">Cabang:</span> {{ $companyBranches->pluck('name')->implode(', ') }}
-                            @elseif ($employee->exists)
-                                <span class="text-amber-700">Belum ada cabang yang menerima perusahaan ini. Atur di menu Cabang & Radius.</span>
-                            @else
-                                <span class="text-slate-500">Pilih perusahaan dulu. Cabang akan muncul otomatis setelah disimpan.</span>
-                            @endif
-                        </p>
+                    @php $selectedBranches = array_map('intval', old('branch_ids', $employee->exists ? $employee->permittedBranches()->pluck('branches.id')->all() : [])); @endphp
+                    <div x-data="{ bebas: {{ old('bebas_lokasi', $employee->bebas_lokasi) ? 'true' : 'false' }} }" class="space-y-4">
+                        <div>
+                            <label class="label">Cabang utama</label>
+                            <p class="hint mb-2">Dipakai untuk hari libur dan rekap karyawan.</p>
+                            <select name="branch_id" required class="input">
+                                <option value="">— pilih —</option>
+                                @foreach ($branches as $branch)
+                                    <option value="{{ $branch->id }}" @selected(old('branch_id', $employee->branch_id) == $branch->id)>{{ $branch->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <label class="inline-flex cursor-pointer items-start gap-2">
+                            <input type="checkbox" name="bebas_lokasi" @change="bebas = $event.target.checked" @checked(old('bebas_lokasi', $employee->bebas_lokasi)) class="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                            <span>
+                                <span class="text-sm font-medium text-slate-800">Bebas lokasi (mobile)</span>
+                                <span class="hint block">Karyawan bisa absen dari mana saja tanpa cek radius. Daftar cabang tambahan tidak dipakai.</span>
+                            </span>
+                        </label>
+
+                        <div x-show="!bebas" x-cloak>
+                            <label class="label">Cabang tambahan tempat boleh absen</label>
+                            <p class="hint mb-2">Opsional. Selain cabang utama, karyawan boleh absen di cabang yang dicentang di sini.</p>
+                            <div class="grid gap-2 sm:grid-cols-2">
+                                @foreach ($branches as $branch)
+                                    <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50">
+                                        <input type="checkbox" name="branch_ids[]" value="{{ $branch->id }}" @checked(in_array($branch->id, $selectedBranches))
+                                            :disabled="bebas" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                        <span>{{ $branch->name }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+                        @if ($branches->isEmpty())
+                            <p class="text-sm text-amber-700">Belum ada cabang. Buat dulu di menu Cabang & Radius.</p>
+                        @endif
                     </div>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div>
-                            <label class="label">Template jam kerja</label>
+                            <label class="label">Jam kerja</label>
                             <select name="work_schedule_id" class="input">
                                 <option value="">— belum diatur —</option>
                                 @foreach ($schedules as $schedule)

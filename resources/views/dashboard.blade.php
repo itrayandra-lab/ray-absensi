@@ -4,7 +4,7 @@
     $greeting = $hour < 11 ? 'Selamat pagi' : ($hour < 15 ? 'Selamat siang' : ($hour < 18 ? 'Selamat sore' : 'Selamat malam'));
     $groups = \App\Support\AppMenu::groups($user);
 
-    // Perlu tindakan: hanya untuk user yang punya izin review, sesuai cakupan cabangnya
+    // Perlu tindakan: hanya untuk pengguna yang punya izin review, sesuai cakupan cabangnya
     $canReviewAttendance = $user->can('attendance.review');
     $canReviewSubmissions = $user->can('submissions.review');
     $scopeBranch = $user->hasAllBranchAccess() ? null : $user->branch_id;
@@ -46,8 +46,8 @@
                 <h2 class="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-400">Perlu tindakan</h2>
                 <div class="grid gap-4 sm:grid-cols-2">
                     @if ($canReviewAttendance)
-                        <a href="{{ route('admin.attendances.index', ['filter' => 'pending']) }}" class="card flex items-center justify-between p-5 transition hover:border-indigo-200 hover:shadow-md">
-                            <span><span class="block text-3xl font-extrabold tabular-nums {{ $needAttendance ? 'text-amber-600' : 'text-slate-300' }}">{{ $needAttendance }}</span><span class="text-sm text-slate-500">Absensi menunggu review</span></span>
+                        <a href="{{ route('admin.attendances.index', ['filter' => 'pending', 'semua_tanggal' => 1]) }}" class="card flex items-center justify-between p-5 transition hover:border-indigo-200 hover:shadow-md">
+                            <span><span class="block text-3xl font-extrabold tabular-nums {{ $needAttendance ? 'text-amber-600' : 'text-slate-300' }}">{{ $needAttendance }}</span><span class="text-sm text-slate-500">Absensi menunggu persetujuan</span></span>
                             <x-icon name="arrow" class="h-5 w-5 text-slate-300" />
                         </a>
                     @endif

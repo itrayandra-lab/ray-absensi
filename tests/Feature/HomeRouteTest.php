@@ -18,12 +18,11 @@ class HomeRouteTest extends TestCase
     {
         $company = Company::create(['code' => 'HMR', 'nama' => 'PT Humora']);
         $branch = Branch::create(['name' => 'Kantor', 'latitude' => -6.2, 'longitude' => 106.8, 'radius_meter' => 100]);
-        $branch->companies()->attach($company->id);
         $schedule = WorkSchedule::withDays(['name' => 'Pabrik', 'late_tolerance_minutes' => 0], [1, 2, 3, 4, 5], '08:00', '17:00');
 
         Employee::create([
             'employee_code' => 'K001', 'name' => $user->name, 'company_id' => $company->id, 'status' => 'Active',
-            'user_id' => $user->id, 'work_schedule_id' => $schedule->id,
+            'user_id' => $user->id, 'branch_id' => $branch->id, 'work_schedule_id' => $schedule->id,
         ]);
     }
 
@@ -49,11 +48,11 @@ class HomeRouteTest extends TestCase
     {
         $employee = User::factory()->create(['role' => User::ROLE_EMPLOYEE]);
         $this->enrolledEmployee($employee);
-        $this->actingAs($employee)->get('/')->assertOk()->assertSee('Absen sekarang');
+        $this->actingAs($employee)->get('/')->assertOk()->assertSee(route('absen.lokasi', 'check_in'), false);
 
         $admin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
         // Home berisi menu aksi, ringkasan "Perlu tindakan" hanya ada di dashboard
-        $this->actingAs($admin)->get('/')->assertOk()->assertSee('Review Absensi')->assertDontSee('Perlu tindakan');
+        $this->actingAs($admin)->get('/')->assertOk()->assertSee('Persetujuan Absensi')->assertDontSee('Perlu tindakan');
         $this->actingAs($admin)->get(route('dashboard'))->assertOk()->assertSee('Perlu tindakan');
     }
 

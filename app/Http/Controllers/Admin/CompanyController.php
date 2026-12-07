@@ -14,7 +14,7 @@ class CompanyController extends Controller
     public function index(Request $request): View
     {
         $query = ListQuery::search(
-            Company::withCount(['branches', 'employees'])->orderBy('nama'),
+            Company::withCount('employees')->orderBy('nama'),
             $request,
             ['nama', 'code', 'email', 'phone']
         );

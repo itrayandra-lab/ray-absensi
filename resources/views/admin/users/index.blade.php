@@ -6,7 +6,7 @@
     <div>
         <div class="max-w-6xl space-y-4">
             @include('admin.partials.flash')
-            <p class="text-sm text-slate-600">Atur role, cabang, dan reset password untuk user yang lupa akses atau perlu perubahan hak akses.</p>
+            <p class="text-sm text-slate-600">Atur role, cabang, dan reset password untuk pengguna yang lupa akses atau perlu perubahan hak akses.</p>
 
             @include('admin.partials.list-toolbar', [
                 'placeholder' => 'Cari nama, email, atau ID karyawan',
@@ -45,7 +45,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="py-10 text-center text-slate-500">Belum ada user.</td></tr>
+                            <tr><td colspan="5" class="py-10 text-center text-slate-500">Belum ada pengguna.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

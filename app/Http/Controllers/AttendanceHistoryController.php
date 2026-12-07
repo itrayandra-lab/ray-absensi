@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\AttendanceLock;
 use App\Models\BusinessTrip;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
@@ -17,7 +18,7 @@ class AttendanceHistoryController extends Controller
     /** absen: hanya hari yang ada jam masuk/pulang (default). tanpa: hari tanpa absen. semua: semua hari. */
     private const FILTERS = [
         'absen' => 'Hari absen',
-        'tanpa' => 'Tanpa absen',
+        'tanpa' => 'Alpa',
         'semua' => 'Semua hari',
     ];
 
@@ -62,6 +63,8 @@ class AttendanceHistoryController extends Controller
         $days = [];
         $summary = ['hadir' => 0, 'terlambat' => 0, 'dinas' => 0, 'izin' => 0, 'tanpa' => 0];
 
+        $submissionMin = now()->subMonths(config('attendance.submission_back_months'))->startOfDay();
+
         // Terbaru di atas
         for ($d = $last->copy(); $d->gte($start); $d->subDay()) {
             $key = $d->toDateString();
@@ -81,7 +84,7 @@ class AttendanceHistoryController extends Controller
                 (bool) $leave => [LeaveRequest::TYPES[$leave->type] ?? 'Izin', 'violet'],
                 ! $rule => ['Libur', 'slate'],
                 $d->isSameDay($today) => ['Belum absen', 'amber'],
-                default => ['Tidak absen', 'rose'],
+                default => ['Alpa', 'rose'],
             };
 
             if ($record?->check_in_at) {
@@ -101,7 +104,18 @@ class AttendanceHistoryController extends Controller
             }
 
             $isNoPunch = ! $hasPunch && ! $holiday && ! $trip && ! $leave && $rule && ! $d->isSameDay($today);
+
+            // Tipe koreksi yang ditawarkan untuk hari yang lewat dan belum lengkap (masih dalam batas pengajuan, belum terkunci)
+            $fixType = match (true) {
+                $d->isSameDay($today) || $d->lt($submissionMin) || AttendanceLock::blocks($d) => null,
+                $isNoPunch => 'both',
+                $hasPunch && ! $record->check_in_at => 'check_in',
+                $hasPunch && ! $record->check_out_at => 'check_out',
+                default => null,
+            };
+
             $row = [
+                'fixType' => $fixType,
                 'date' => $d->copy(),
                 'label' => $label,
                 'tone' => $tone,

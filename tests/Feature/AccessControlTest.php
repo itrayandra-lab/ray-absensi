@@ -32,8 +32,6 @@ class AccessControlTest extends TestCase
         $this->companyB = Company::create(['code' => 'BBB', 'nama' => 'PT B']);
         $this->branchA = Branch::create(['name' => 'Kantor A', 'latitude' => -6.2, 'longitude' => 106.8, 'radius_meter' => 100]);
         $this->branchB = Branch::create(['name' => 'Kantor B', 'latitude' => -6.3, 'longitude' => 106.9, 'radius_meter' => 100]);
-        $this->branchA->companies()->attach($this->companyA->id);
-        $this->branchB->companies()->attach($this->companyB->id);
         $this->schedule = WorkSchedule::withDays(['name' => 'Pabrik', 'late_tolerance_minutes' => 0], [1, 2, 3, 4, 5], '08:00', '17:00');
     }
 
@@ -47,12 +45,17 @@ class AccessControlTest extends TestCase
         ]);
     }
 
+    /** Karyawan dengan cabang utama (default cabang A) dan boleh absen di cabang itu. */
     private function employee(string $code, Company $company, ?Branch $branch = null): Employee
     {
-        return Employee::create([
+        $home = $branch ?? $this->branchA;
+        $employee = Employee::create([
             'employee_code' => $code, 'name' => 'Karyawan '.$code, 'company_id' => $company->id, 'status' => 'Active',
-            'branch_id' => $branch?->id, 'work_schedule_id' => $this->schedule->id,
+            'branch_id' => $home->id, 'work_schedule_id' => $this->schedule->id,
         ]);
+        $employee->permittedBranches()->attach($home->id);
+
+        return $employee;
     }
 
     // ---- Permission per role ----
@@ -153,10 +156,10 @@ class AccessControlTest extends TestCase
         $this->assertSame(1, Attendance::count());
     }
 
-    public function test_correction_approval_uses_company_derived_branch(): void
+    public function test_correction_approval_uses_employee_home_branch(): void
     {
-        // Karyawan tanpa cabang manual: cabang diambil dari perusahaan
-        $e = $this->employee('E4', $this->companyA, null);
+        // Cabang absen hasil persetujuan diambil dari cabang utama karyawan
+        $e = $this->employee('E4', $this->companyA, $this->branchA);
         $c = AttendanceCorrection::create(['employee_id' => $e->id, 'work_date' => '2026-11-23', 'type' => 'check_in', 'claimed_check_in' => '08:05', 'reason' => 'x']);
         $hr = $this->user(User::ROLE_HR);
 
@@ -169,13 +172,14 @@ class AccessControlTest extends TestCase
     public function test_branch_admin_cannot_create_employee_for_company_outside_branch(): void
     {
         $adm = $this->user(User::ROLE_BRANCH_ADMIN, $this->branchA);
-        $payload = ['employee_code' => 'NEW1', 'name' => 'Baru', 'status' => 'Active', 'work_schedule_id' => $this->schedule->id];
+        $payload = ['employee_code' => 'NEW1', 'name' => 'Baru', 'status' => 'Active', 'work_schedule_id' => $this->schedule->id, 'company_id' => $this->companyA->id];
 
-        $this->actingAs($adm)->post(route('admin.employees.store'), array_merge($payload, ['company_id' => $this->companyB->id]))
+        // Cabang absen karyawan tidak termasuk cabang admin: ditolak
+        $this->actingAs($adm)->post(route('admin.employees.store'), array_merge($payload, ['branch_id' => $this->branchB->id]))
             ->assertForbidden();
         $this->assertFalse(Employee::where('employee_code', 'NEW1')->exists());
 
-        $this->actingAs($adm)->post(route('admin.employees.store'), array_merge($payload, ['employee_code' => 'NEW2', 'company_id' => $this->companyA->id]))
+        $this->actingAs($adm)->post(route('admin.employees.store'), array_merge($payload, ['employee_code' => 'NEW2', 'branch_id' => $this->branchA->id]))
             ->assertRedirect(route('admin.employees.index'));
         $this->assertTrue(Employee::where('employee_code', 'NEW2')->exists());
     }

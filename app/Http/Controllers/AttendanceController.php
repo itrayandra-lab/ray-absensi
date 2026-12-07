@@ -36,8 +36,9 @@ class AttendanceController extends Controller
 
         $photo = $this->storePhoto($request);
         $attendance = $service->checkIn($employee, $data['latitude'], $data['longitude'], $photo);
+        $request->session()->forget(AttendanceFlowController::SESSION_KEY);
 
-        return redirect()->route('absen.show')->with('status', $this->message($attendance, 'Check-in'));
+        return redirect()->route('home')->with('status', $this->message($attendance, 'Work On'));
     }
 
     public function checkOut(Request $request, AttendanceService $service): RedirectResponse
@@ -47,8 +48,9 @@ class AttendanceController extends Controller
 
         $photo = $this->storePhoto($request);
         $attendance = $service->checkOut($employee, $data['latitude'], $data['longitude'], $photo);
+        $request->session()->forget(AttendanceFlowController::SESSION_KEY);
 
-        return redirect()->route('absen.show')->with('status', $this->message($attendance, 'Check-out'));
+        return redirect()->route('home')->with('status', $this->message($attendance, 'Work Off'));
     }
 
     private function employeeOrFail(Request $request)
@@ -64,7 +66,7 @@ class AttendanceController extends Controller
     private function blockedReason($employee): ?string
     {
         if ($employee->status !== \App\Models\Employee::STATUS_ACTIVE) {
-            return 'Status karyawan Anda '.$employee->status.', tidak bisa absen.';
+            return 'Status karyawan Anda '.__('humora.status.employee.'.$employee->status).', sehingga belum bisa absen. Hubungi HR.';
         }
         if (! $employee->isEnrolled()) {
             return 'Cabang absen dan jam kerja Anda belum diatur. Hubungi HR.';
@@ -94,9 +96,10 @@ class AttendanceController extends Controller
 
     private function message(Attendance $attendance, string $label): string
     {
-        $text = $label.' berhasil. Status: '.($attendance->status === Attendance::STATUS_LATE ? 'terlambat' : 'tepat waktu').'.';
+        $detail = $label === 'Work On' ? 'Absensi masuk Anda telah tercatat.' : 'Absensi pulang Anda telah tercatat.';
+        $text = $label.' berhasil! '.$detail.' Status: '.__('humora.status.attendance.'.($attendance->status === Attendance::STATUS_LATE ? 'late' : 'on_time')).'.';
         if ($attendance->approval_status === Attendance::APPROVAL_PENDING) {
-            $text .= ' Absen ditandai untuk review HR: '.$attendance->approval_note;
+            $text .= ' Absensi Anda menunggu persetujuan HR: '.$attendance->approval_note;
         }
 
         return $text;

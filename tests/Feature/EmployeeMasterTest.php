@@ -27,7 +27,6 @@ class EmployeeMasterTest extends TestCase
         $this->company = Company::create(['code' => 'LCA', 'nama' => 'PT Lunaray Cahya Abadi']);
         $this->otherCompany = Company::create(['code' => 'XXX', 'nama' => 'PT Lain']);
         $this->branch = Branch::create(['name' => 'Kantor', 'latitude' => -6.2, 'longitude' => 106.8, 'radius_meter' => 100]);
-        $this->branch->companies()->sync([$this->company->id]);
         $this->schedule = WorkSchedule::withDays(['name' => 'Pabrik', 'late_tolerance_minutes' => 0], [1, 2, 3, 4, 5], '08:00', '17:00');
     }
 
@@ -54,6 +53,7 @@ class EmployeeMasterTest extends TestCase
             'status' => 'Active',
             'work_schedule_id' => $this->schedule->id,
             'position_id' => null,
+            'branch_id' => $this->branch->id, 'branch_ids' => [],
         ], $overrides);
     }
 
@@ -71,11 +71,11 @@ class EmployeeMasterTest extends TestCase
         $this->assertSame('PT Lunaray Cahya Abadi', $employee->company_name);
     }
 
-    public function test_branch_is_derived_from_company_so_no_manual_setting_is_needed(): void
+    public function test_home_branch_counts_as_allowed_without_extra_setting(): void
     {
         $employee = Employee::create([
             'employee_code' => '30002', 'name' => 'Budi', 'company_id' => $this->company->id,
-            'status' => 'Active', 'work_schedule_id' => $this->schedule->id,
+            'status' => 'Active', 'branch_id' => $this->branch->id, 'work_schedule_id' => $this->schedule->id,
         ]);
 
         $this->assertSame($this->branch->id, $employee->homeBranch()?->id);
@@ -96,14 +96,21 @@ class EmployeeMasterTest extends TestCase
         $this->assertFalse($noBranch->isEnrolled());
     }
 
-    public function test_super_admin_can_create_employee_without_choosing_branch(): void
+    public function test_super_admin_can_create_employee_with_branch(): void
     {
         $this->actingAs($this->superAdmin())->post(route('admin.employees.store'), $this->payload())
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('employees', [
             'employee_code' => '30001', 'company_id' => $this->company->id, 'work_schedule_id' => $this->schedule->id,
+            'branch_id' => $this->branch->id,
         ]);
+    }
+
+    public function test_employee_needs_home_branch(): void
+    {
+        $this->actingAs($this->superAdmin())->post(route('admin.employees.store'), $this->payload(['branch_id' => null]))
+            ->assertSessionHasErrors('branch_id');
     }
 
     public function test_branch_admin_cannot_edit_employee_outside_their_branch(): void
@@ -117,11 +124,11 @@ class EmployeeMasterTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_branch_admin_sees_employees_of_companies_linked_to_their_branch(): void
+    public function test_branch_admin_sees_employees_whose_branch_is_their_branch(): void
     {
         Employee::create([
             'employee_code' => '30006', 'name' => 'Dalam Cabang', 'company_id' => $this->company->id,
-            'status' => 'Active', 'work_schedule_id' => $this->schedule->id,
+            'status' => 'Active', 'branch_id' => $this->branch->id, 'work_schedule_id' => $this->schedule->id,
         ]);
 
         $this->actingAs($this->branchAdmin())->get(route('admin.employees.index'))

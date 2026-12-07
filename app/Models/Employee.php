@@ -12,8 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Karyawan. Identitas dikelola di sistem ini.
  *
- * Cabang absen mengikuti perusahaan: karyawan boleh absen di setiap cabang yang menerima perusahaannya,
- * plus lokasi izin tambahan yang diatur manual. Cabang utama diambil otomatis dari cabang tersebut.
+ * Cabang absen diatur per karyawan (employee_branch_access). Cabang utama dipakai untuk libur dan rekap.
  */
 class Employee extends Model
 {
@@ -21,12 +20,12 @@ class Employee extends Model
 
     protected $fillable = [
         'employee_code', 'name', 'company_id', 'division_id', 'email', 'phone', 'status', 'join_date',
-        'user_id', 'branch_id', 'work_schedule_id', 'position_id',
+        'user_id', 'branch_id', 'work_schedule_id', 'position_id', 'bebas_lokasi',
     ];
 
     protected function casts(): array
     {
-        return ['join_date' => 'date'];
+        return ['join_date' => 'date', 'bebas_lokasi' => 'boolean'];
     }
 
     public function company(): BelongsTo
@@ -65,38 +64,21 @@ class Employee extends Model
         return $this->hasMany(Attendance::class);
     }
 
-    /** Lokasi izin tambahan (diatur manual), boleh lintas perusahaan. */
+    /** Cabang tempat karyawan boleh absen, diatur per karyawan di form karyawan. */
     public function permittedBranches(): BelongsToMany
     {
-        return $this->belongsToMany(Branch::class, 'employee_branch_access');
+        return $this->belongsToMany(Branch::class, 'employee_branch_access')->orderBy('name');
     }
 
-    /** Cabang yang menerima perusahaan karyawan. */
-    public function companyBranches(): Collection
-    {
-        if (! $this->company_id) {
-            return new Collection();
-        }
-
-        return Branch::whereHas('companies', fn ($q) => $q->where('companies.id', $this->company_id))
-            ->orderBy('name')
-            ->get();
-    }
-
-    /**
-     * Semua cabang tempat karyawan boleh absen:
-     * cabang utama manual, cabang yang menerima perusahaannya, dan lokasi izin tambahan.
-     */
+    /** Cabang tempat karyawan boleh absen. Cabang utama ikut dihitung meski belum dipilih. */
     public function allowedBranches(): Collection
     {
-        $branches = new Collection();
-        if ($this->branch) {
+        $branches = $this->permittedBranches()->get();
+        if ($this->branch && ! $branches->contains('id', $this->branch_id)) {
             $branches->push($this->branch);
         }
-        $branches = $branches->merge($this->companyBranches());
-        $branches = $branches->merge($this->permittedBranches()->get());
 
-        return $branches->unique('id')->values();
+        return $branches->sortBy('name')->values();
     }
 
     /** Cabang utama: pilihan manual, atau cabang pertama yang boleh dipakai. */
@@ -111,12 +93,11 @@ class Employee extends Model
         return $this->work_schedule_id !== null && $this->allowedBranches()->isNotEmpty();
     }
 
-    /** Karyawan yang boleh diakses cabang tertentu (cabang utama, perusahaan terhubung, atau lokasi izin). */
+    /** Karyawan yang boleh absen di cabang tertentu (cabang utama atau cabang yang dipilih untuknya). */
     public function scopeInBranch(Builder $query, int $branchId): Builder
     {
         return $query->where(function (Builder $q) use ($branchId) {
             $q->where('branch_id', $branchId)
-                ->orWhereHas('company.branches', fn ($b) => $b->where('branches.id', $branchId))
                 ->orWhereHas('permittedBranches', fn ($b) => $b->where('branches.id', $branchId));
         });
     }

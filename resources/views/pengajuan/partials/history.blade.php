@@ -11,6 +11,6 @@
             <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $statusTone[$row->status] }}">{{ $statusLabel[$row->status] }}</span>
         </div>
     @empty
-        <p class="text-sm text-slate-500">Belum ada pengajuan.</p>
+        <p class="text-sm text-slate-500">Belum ada pengajuan. Pengajuan yang Anda buat akan muncul di sini.</p>
     @endforelse
 </div>

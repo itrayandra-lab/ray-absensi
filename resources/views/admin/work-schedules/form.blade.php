@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="page-title">{{ $schedule->exists ? 'Edit Template Jam Kerja' : 'Tambah Template Jam Kerja' }}</h2>
+        <h2 class="page-title">{{ $schedule->exists ? 'Edit Pengaturan Jam Kerja' : 'Tambah Pengaturan Jam Kerja' }}</h2>
     </x-slot>
 
     @php

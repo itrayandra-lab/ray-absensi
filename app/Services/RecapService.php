@@ -7,6 +7,7 @@ use App\Models\BusinessTrip;
 use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
+use App\Models\OvertimeRequest;
 use Illuminate\Support\Carbon;
 
 /**
@@ -25,7 +26,7 @@ class RecapService
         $lastCounted = $end->lt($today) ? $end : $today->copy()->subDay();
 
         // Hanya karyawan yang sudah diatur cabang dan jam kerjanya
-        // Karyawan yang sudah siap absen; filter cabang mengikuti perusahaan dan lokasi izin
+        // Karyawan yang sudah siap absen; filter cabang mengikuti cabang absen karyawan
         $employees = Employee::with(['company', 'division', 'branch', 'workSchedule', 'position'])
             ->whereNotNull('work_schedule_id')
             ->get()
@@ -37,6 +38,12 @@ class RecapService
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->get()
             ->groupBy('employee_id');
+
+        // Total jam lembur yang disetujui per karyawan pada bulan ini
+        $overtimeHours = OvertimeRequest::approvedBetween($start->toDateString(), $end->toDateString())
+            ->get()
+            ->groupBy('employee_id')
+            ->map(fn ($rows) => round((float) $rows->sum('hours'), 2));
 
         $holidays = Holiday::whereBetween('date', [$start->toDateString(), $end->toDateString()])->get();
         $trips = BusinessTrip::where('status', 'approved')
@@ -50,7 +57,7 @@ class RecapService
             ->get()
             ->groupBy('employee_id');
 
-        return $employees->map(function (Employee $employee) use ($attendances, $holidays, $trips, $leaves, $start, $lastCounted) {
+        return $employees->map(function (Employee $employee) use ($attendances, $holidays, $trips, $leaves, $start, $lastCounted, $overtimeHours) {
             $records = $attendances->get($employee->id, collect());
             $schedule = $employee->workSchedule;
             $employeeTrips = $trips->get($employee->id, collect());
@@ -98,6 +105,7 @@ class RecapService
                 'dinas' => $dinas,
                 'leave' => $leave,
                 'alpha' => $alpha,
+                'overtime_hours' => (float) ($overtimeHours->get($employee->id) ?? 0),
                 'out_of_radius' => $records->where('flag_out_of_radius', true)->count(),
                 'missing_checkout' => $records->where('flag_missing_checkout', true)->count(),
                 'pending_review' => $records->where('approval_status', Attendance::APPROVAL_PENDING)->count(),

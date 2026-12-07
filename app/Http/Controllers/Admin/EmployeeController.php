@@ -17,8 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * Data karyawan dikelola di sistem ini. Cabang absen mengikuti perusahaan karyawan
- * (cabang yang menerima perusahaan itu), sehingga tidak perlu diatur per karyawan.
+ * Data karyawan dikelola di sistem ini. Cabang absen dipilih langsung per karyawan di form.
  */
 class EmployeeController extends Controller
 {
@@ -26,7 +25,7 @@ class EmployeeController extends Controller
     {
         $scope = $this->branchScope($request);
 
-        $query = Employee::with(['company', 'division', 'branch', 'workSchedule', 'position', 'user'])
+        $query = Employee::with(['company', 'division', 'branch', 'permittedBranches', 'workSchedule', 'position', 'user'])
             ->when($scope, fn ($q) => $q->inBranch($scope))
             ->orderBy('name');
 
@@ -38,11 +37,20 @@ class EmployeeController extends Controller
         if ($companyId = $request->query('company_id')) {
             $query->where('company_id', (int) $companyId);
         }
+        // Cabang: cabang utama atau cabang tambahan karyawan
+        if ($branchId = $request->query('branch_id')) {
+            $query->inBranch((int) $branchId);
+        }
+        if ($divisionId = $request->query('division_id')) {
+            $query->where('division_id', (int) $divisionId);
+        }
 
         $employees = ListQuery::paginate($query, $request);
         $companyOptions = Company::orderBy('nama')->pluck('nama', 'id')->all();
+        $branchOptions = Branch::query()->when($scope, fn ($q) => $q->whereKey($scope))->orderBy('name')->pluck('name', 'id')->all();
+        $divisionOptions = Division::orderBy('name')->pluck('name', 'id')->all();
 
-        return view('admin.employees.index', compact('employees', 'companyOptions'));
+        return view('admin.employees.index', compact('employees', 'companyOptions', 'branchOptions', 'divisionOptions'));
     }
 
     public function create(Request $request): View
@@ -69,10 +77,12 @@ class EmployeeController extends Controller
 
             $employee = Employee::create(array_merge($this->identity($data), [
                 'user_id' => $user?->id,
+                'branch_id' => $data['branch_id'],
                 'work_schedule_id' => $data['work_schedule_id'],
                 'position_id' => $data['position_id'],
+                'bebas_lokasi' => $data['bebas_lokasi'],
             ]));
-
+            $employee->permittedBranches()->sync($data['branch_ids']);
         });
 
         return redirect()->route('admin.employees.index')->with('status', 'Karyawan berhasil ditambahkan.');
@@ -94,9 +104,12 @@ class EmployeeController extends Controller
 
         DB::transaction(function () use ($data, $employee) {
             $employee->update(array_merge($this->identity($data), [
+                'branch_id' => $data['branch_id'],
                 'work_schedule_id' => $data['work_schedule_id'],
                 'position_id' => $data['position_id'],
+                'bebas_lokasi' => $data['bebas_lokasi'],
             ]));
+            $employee->permittedBranches()->sync($data['branch_ids']);
 
 
             // Akun login dibuat jika belum ada dan email diisi
@@ -119,7 +132,7 @@ class EmployeeController extends Controller
         $this->authorizeBranch($request, $employee);
 
         if ($employee->attendances()->exists()) {
-            return back()->with('error', 'Karyawan sudah punya riwayat absensi, tidak bisa dihapus. Ubah statusnya menjadi Resigned saja.');
+            return back()->with('error', 'Karyawan sudah punya riwayat absensi, tidak bisa dihapus. Ubah statusnya menjadi Resign saja.');
         }
         $employee->delete();
 
@@ -132,6 +145,7 @@ class EmployeeController extends Controller
 
         return [
             'companies' => Company::orderBy('nama')->get(),
+            'branches' => Branch::orderBy('name')->get(),
             'divisions' => Division::orderBy('name')->get(),
             'schedules' => WorkSchedule::with('days')->orderBy('name')->get(),
             'positions' => Position::orderBy('name')->get(),
@@ -165,6 +179,9 @@ class EmployeeController extends Controller
             'employee_code' => ['required', 'string', 'max:30', 'unique:employees,employee_code'.($employee?->exists ? ','.$employee->id : '')],
             'name' => ['required', 'string', 'max:100'],
             'company_id' => ['required', 'exists:companies,id'],
+            'branch_id' => ['required', 'exists:branches,id'],
+            'branch_ids' => ['nullable', 'array'],
+            'branch_ids.*' => ['integer', 'exists:branches,id'],
             'division_id' => ['nullable', 'exists:divisions,id'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
@@ -181,17 +198,18 @@ class EmployeeController extends Controller
 
         ]);
 
-        // Admin cabang hanya boleh memasukkan karyawan ke perusahaan yang diterima cabangnya
+        // Cabang utama selalu boleh dipakai absen. Bebas lokasi mengabaikan daftar cabang absen.
+        $data['bebas_lokasi'] = $request->boolean('bebas_lokasi');
+        $extra = $data['bebas_lokasi'] ? [] : array_map('intval', $data['branch_ids'] ?? []);
+        $data['branch_ids'] = array_values(array_unique([(int) $data['branch_id'], ...$extra]));
+
+        // Admin cabang hanya boleh mengatur karyawan yang boleh absen di cabangnya
         $scope = $this->branchScope($request);
-        if ($scope) {
-            $allowedCompanies = Branch::find($scope)?->companies()->pluck('companies.id')->all() ?? [];
-            abort_unless(in_array((int) $data['company_id'], $allowedCompanies, true), 403, 'Perusahaan ini di luar cabang Anda.');
-        }
+        abort_if($scope && ! in_array($scope, $data['branch_ids'], true), 403, 'Cabang Anda harus termasuk cabang absen karyawan ini.');
 
         foreach (['division_id', 'email', 'phone', 'join_date', 'work_schedule_id', 'position_id', 'login_email', 'password'] as $key) {
             $data[$key] = $data[$key] ?? null;
         }
-
         return $data;
     }
 }

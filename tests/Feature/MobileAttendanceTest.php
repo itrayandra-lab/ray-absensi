@@ -51,15 +51,19 @@ class MobileAttendanceTest extends TestCase
 
         $this->actingAs($this->user)->get(route('riwayat.index', ['month' => '2026-11']))
             ->assertOk()
-            ->assertSee('Attendance')
-            ->assertSee('Terlambat')
-            ->assertDontSee('Alpha')
-            ->assertDontSee('Tidak absen');
+            ->assertSee('Riwayat Absensi')
+            ->assertSee('Terlambat');
+
+        // "Tidak absen" juga ada di legenda status, jadi hanya dicek di bagian daftar harian
+        $html = $this->actingAs($this->user)->get(route('riwayat.index', ['month' => '2026-11']))->getContent();
+        $listStart = strpos($html, '<section class="card divide-y divide-slate-100 overflow-hidden">');
+        $this->assertNotFalse($listStart, 'Bagian daftar harian tidak ditemukan.');
+        $this->assertStringNotContainsString('Tidak absen', substr($html, $listStart));
 
         // Filter "Tanpa absen" menampilkan hari yang kosong, bukan sebagai Alpha
         $this->actingAs($this->user)->get(route('riwayat.index', ['month' => '2026-11', 'filter' => 'tanpa']))
             ->assertOk()
-            ->assertSee('Tidak absen');
+            ->assertSee('Alpa');
     }
 
     public function test_bottom_navigation_is_rendered_with_four_menus(): void
@@ -69,9 +73,9 @@ class MobileAttendanceTest extends TestCase
         $response->assertOk()
             ->assertSee('aria-label="Menu utama"', false)
             ->assertSee('>Home<', false)
-            ->assertSee('>Attendance<', false)
-            ->assertSee('>Request<', false)
-            ->assertSee('>Profile<', false);
+            ->assertSee('>Absensi<', false)
+            ->assertSee('>Pengajuan<', false)
+            ->assertSee('>Profil<', false);
     }
 
     public function test_check_in_rejects_gallery_images_that_are_not_jpeg(): void

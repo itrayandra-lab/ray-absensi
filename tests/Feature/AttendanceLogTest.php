@@ -28,7 +28,6 @@ class AttendanceLogTest extends TestCase
         $schedule = WorkSchedule::withDays(['name' => 'Pabrik', 'late_tolerance_minutes' => 0], [1, 2, 3, 4, 5], '08:00', '17:00');
         $this->branchA = Branch::create(['name' => 'Cabang A', 'latitude' => -6.2, 'longitude' => 106.8, 'radius_meter' => 100]);
         $this->branchB = Branch::create(['name' => 'Cabang B', 'latitude' => -6.3, 'longitude' => 106.9, 'radius_meter' => 100]);
-        $this->branchA->companies()->sync([$company->id]);
 
         $this->empA = Employee::create([
             'employee_code' => 'A001', 'name' => 'Budi Log', 'company_id' => $company->id, 'status' => 'Active', 'work_schedule_id' => $schedule->id,

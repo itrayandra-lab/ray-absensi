@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\AttendanceLogExport;
 use App\Support\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Models\AttendanceLock;
 use App\Models\Branch;
 use Illuminate\Http\RedirectResponse;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -24,6 +28,31 @@ class AttendanceLogController extends Controller
 
     public function index(Request $request): View
     {
+        $f = $this->filtered($request);
+
+        return view('admin.logs.index', [
+            'logs' => ListQuery::paginate($f['query'], $request),
+            'from' => $f['from'],
+            'to' => $f['to'],
+            'branchId' => $f['branchId'],
+            'branches' => $this->branchScope($request) ? collect() : Branch::orderBy('name')->get(),
+            'status' => $f['status'],
+            'statuses' => self::STATUSES,
+            'q' => $f['q'],
+        ]);
+    }
+
+    /** Export log sesuai filter yang sedang dipakai di layar (semua halaman, bukan hanya halaman ini). */
+    public function export(Request $request): BinaryFileResponse
+    {
+        $f = $this->filtered($request);
+
+        return Excel::download(new AttendanceLogExport($f['query']), "log-absensi-{$f['from']->toDateString()}-{$f['to']->toDateString()}.xlsx");
+    }
+
+    /** Filter dan query log yang dipakai bersama oleh halaman dan export. */
+    private function filtered(Request $request): array
+    {
         $scope = $this->branchScope($request);
 
         $from = $this->date($request->query('from'), now()->subDays(6));
@@ -36,7 +65,7 @@ class AttendanceLogController extends Controller
         $status = array_key_exists($request->query('status'), self::STATUSES) ? $request->query('status') : 'all';
         $q = trim((string) $request->query('q', ''));
 
-        $logQuery = Attendance::with(['employee.company', 'branch'])
+        $query = Attendance::with(['employee.company', 'employee.workSchedule.days', 'branch'])
             ->whereDate('work_date', '>=', $from->toDateString())
             ->whereDate('work_date', '<=', $to->toDateString())
             ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
@@ -53,18 +82,7 @@ class AttendanceLogController extends Controller
             ->orderByDesc('work_date')
             ->orderByDesc('check_in_at');
 
-        $logs = ListQuery::paginate($logQuery, $request);
-
-        return view('admin.logs.index', [
-            'logs' => $logs,
-            'from' => $from,
-            'to' => $to,
-            'branchId' => $branchId,
-            'branches' => $scope ? collect() : Branch::orderBy('name')->get(),
-            'status' => $status,
-            'statuses' => self::STATUSES,
-            'q' => $q,
-        ]);
+        return compact('query', 'from', 'to', 'branchId', 'status', 'q');
     }
 
     /** Form edit log (khusus super admin, dibatasi di route). */
@@ -79,7 +97,7 @@ class AttendanceLogController extends Controller
             ],
             'approvals' => [
                 Attendance::APPROVAL_AUTO => 'Otomatis',
-                Attendance::APPROVAL_PENDING => 'Menunggu review',
+                Attendance::APPROVAL_PENDING => 'Menunggu persetujuan',
                 Attendance::APPROVAL_APPROVED => 'Disetujui',
                 Attendance::APPROVAL_REJECTED => 'Ditolak',
             ],
@@ -89,8 +107,10 @@ class AttendanceLogController extends Controller
     /** Simpan perubahan log dan catat siapa yang mengubah serta alasannya. */
     public function update(Request $request, Attendance $attendance): RedirectResponse
     {
+        AttendanceLock::ensureOpen($attendance->work_date, 'edit_reason');
+
         $data = $request->validate([
-            'check_in_at' => ['nullable', 'date'],
+            'check_in_at' => ['nullable', 'date', 'required_with:check_out_at'],
             'check_out_at' => ['nullable', 'date', 'after_or_equal:check_in_at'],
             'status' => ['required', 'in:'.implode(',', [Attendance::STATUS_ON_TIME, Attendance::STATUS_LATE, Attendance::STATUS_DINAS])],
             'approval_status' => ['required', 'in:'.implode(',', [

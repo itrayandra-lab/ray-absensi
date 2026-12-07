@@ -22,7 +22,6 @@ class EmployeeRegistrationTest extends TestCase
 
         $company = Company::create(['code' => 'AAA', 'nama' => 'PT A']);
         $branch = Branch::create(['name' => 'Kantor', 'latitude' => -6.2, 'longitude' => 106.8, 'radius_meter' => 100]);
-        $branch->companies()->sync([$company->id]);
         $schedule = WorkSchedule::withDays(['name' => 'Pabrik', 'late_tolerance_minutes' => 0], [1, 2, 3, 4, 5], '08:00', '17:00');
 
         $this->employee = Employee::create([

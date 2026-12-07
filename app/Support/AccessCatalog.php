@@ -9,7 +9,7 @@ use Spatie\Permission\PermissionRegistrar;
 /**
  * Katalog permission dan role bawaan. Sumber tunggal untuk migrasi dan seeder.
  *
- * Role bisa diubah lewat menu Role & Permission. Katalog ini hanya dipakai untuk
+ * Role bisa diubah lewat menu Role & Hak Akses. Katalog ini hanya dipakai untuk
  * membuat data awal, dan memastikan permission bawaan ada.
  */
 class AccessCatalog
@@ -21,18 +21,23 @@ class AccessCatalog
             'admin.access' => 'Masuk area admin',
             'dashboard.view' => 'Buka dashboard admin (dari menu Profil)',
             'employees.manage' => 'Kelola karyawan',
-            'attendance.review' => 'Review dan setujui absen',
+            'attendance.review' => 'Setujui atau tolak absensi',
             'attendance.logs.view' => 'Lihat log absensi',
             'attendance.logs.edit' => 'Edit log absensi',
-            'submissions.review' => 'Setujui atau tolak pengajuan',
+            'attendance.logs.export' => 'Export log absensi ke Excel',
+            'attendance.lock' => 'Kunci data absensi sebelum cut-off payroll',
+            'announcements.manage' => 'Kelola pengumuman di Home',
+            'submissions.review' => 'Setujui atau tolak pengajuan (pengajuan absen, dinas, izin/cuti/sakit)',
+            'overtime.review' => 'Setujui atau tolak pengajuan lembur',
+            'attendance.location_events' => 'Atur event: semua karyawan boleh absen di satu cabang pada tanggal tertentu',
             'reports.view' => 'Lihat rekap bulanan',
             'reports.export' => 'Export rekap ke Excel',
             'holidays.manage' => 'Kelola hari libur',
             'master.manage' => 'Kelola perusahaan, divisi, jabatan, dan jam kerja',
             'branches.manage' => 'Kelola cabang dan radius',
             'data.all_branches' => 'Lihat dan kelola data semua cabang',
-            'users.manage' => 'Kelola user, atur ulang akses, dan reset password',
-            'roles.manage' => 'Kelola role dan permission',
+            'users.manage' => 'Kelola pengguna, atur ulang akses, dan reset password',
+            'roles.manage' => 'kelola role dan hak akses',
         ];
     }
 
@@ -40,9 +45,9 @@ class AccessCatalog
     public static function roles(): array
     {
         $hr = [
-            'admin.access', 'dashboard.view', 'employees.manage', 'attendance.review', 'attendance.logs.view', 'attendance.logs.edit',
-            'submissions.review', 'reports.view', 'reports.export', 'holidays.manage', 'master.manage',
-            'data.all_branches', 'users.manage',
+            'admin.access', 'dashboard.view', 'employees.manage', 'attendance.review', 'attendance.logs.view', 'attendance.logs.edit', 'attendance.logs.export',
+            'submissions.review', 'overtime.review', 'reports.view', 'reports.export', 'holidays.manage', 'master.manage',
+            'data.all_branches', 'users.manage', 'attendance.lock', 'attendance.location_events', 'announcements.manage',
         ];
 
         return [
@@ -57,7 +62,7 @@ class AccessCatalog
             'branch_admin' => [
                 'label' => 'Admin Cabang',
                 'permissions' => [
-                    'admin.access', 'dashboard.view', 'employees.manage', 'attendance.review', 'attendance.logs.view',
+                    'admin.access', 'dashboard.view', 'employees.manage', 'attendance.review', 'attendance.logs.view', 'attendance.logs.export',
                     'submissions.review', 'reports.view', 'reports.export',
                 ],
             ],

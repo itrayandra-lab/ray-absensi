@@ -25,7 +25,6 @@ class AttendanceLogReviewTest extends TestCase
         $company = Company::create(['code' => 'AAA', 'nama' => 'PT A']);
         $schedule = WorkSchedule::withDays(['name' => 'Pabrik', 'late_tolerance_minutes' => 0], [1, 2, 3, 4, 5], '08:00', '17:00');
         $this->branch = Branch::create(['name' => 'Cabang A', 'latitude' => -6.2, 'longitude' => 106.8, 'radius_meter' => 100]);
-        $this->branch->companies()->sync([$company->id]);
         $employee = Employee::create([
             'employee_code' => 'A001', 'name' => 'Budi Review', 'company_id' => $company->id, 'status' => 'Active', 'work_schedule_id' => $schedule->id,
         ]);
@@ -43,7 +42,7 @@ class AttendanceLogReviewTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.logs.index', ['from' => '2026-11-27', 'to' => '2026-11-27']))
             ->assertOk()
-            ->assertSee('Approve')
+            ->assertSee('Setujui')
             ->assertSee(route('admin.attendances.review', $this->pending), false);
     }
 

@@ -19,7 +19,7 @@ class ProfileController extends Controller
         return view('profile.edit', $this->context($request));
     }
 
-    /** Halaman Ubah profil: data akun dan form nama serta email. */
+    /** Halaman Edit profil: data akun dan form nama serta email. */
     public function account(Request $request): View
     {
         return view('profile.account', $this->context($request));
@@ -105,7 +105,7 @@ class ProfileController extends Controller
 
         $employeeRows = [];
         if ($e) {
-            $e->load(['company.holding', 'division', 'branch', 'workSchedule.days', 'position', 'permittedBranches']);
+            $e->load(['company.holding', 'division', 'branch', 'workSchedule.days', 'position']);
             $employeeRows = [
                 ['ID karyawan', $e->employee_code],
                 ['Nama lengkap', $e->name],
@@ -117,8 +117,8 @@ class ProfileController extends Controller
                 ['Email kontak', $e->email ?? '-'],
                 ['Telepon', $e->phone ?? '-'],
                 ['Tanggal masuk', $e->join_date?->translatedFormat('d F Y') ?? '-'],
-                ['Cabang absen', ($e->allowedBranches()->pluck('name')->implode(', ')) ?: 'Belum ada cabang yang menerima perusahaan Anda'],
-                ['Lokasi izin tambahan', $e->permittedBranches->pluck('name')->implode(', ') ?: '-'],
+                ['Cabang absen', ($e->allowedBranches()->pluck('name')->implode(', ')) ?: 'Belum ada cabang absen. Hubungi HR.'],
+                ['Lokasi absen', $e->bebas_lokasi ? 'Bebas lokasi (mobile)' : 'Harus dalam radius cabang'],
                 ['Template jam kerja', $e->workSchedule ? $e->workSchedule->name.' · '.$e->workSchedule->summary() : 'Belum diatur'],
             ];
         }

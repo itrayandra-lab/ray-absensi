@@ -7,6 +7,7 @@
             'lng' => (float) $b->longitude,
             'radius' => (int) $b->radius_meter,
         ])->values();
+        $bebasLokasi = (bool) $employee->bebas_lokasi;
         $in = $today?->check_in_at;
         $out = $today?->check_out_at;
     @endphp
@@ -50,17 +51,17 @@
         {{-- Status hari ini --}}
         <section class="grid grid-cols-2 gap-3">
             <div class="card p-4 text-center">
-                <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Check-in</p>
+                <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Absen masuk</p>
                 <p class="mt-1 font-mono text-2xl font-bold tabular-nums {{ $in ? 'text-emerald-600' : 'text-slate-300' }}">{{ $in?->format('H:i') ?? '--:--' }}</p>
             </div>
             <div class="card p-4 text-center">
-                <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Check-out</p>
+                <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Absen pulang</p>
                 <p class="mt-1 font-mono text-2xl font-bold tabular-nums {{ $out ? 'text-indigo-600' : 'text-slate-300' }}">{{ $out?->format('H:i') ?? '--:--' }}</p>
             </div>
         </section>
 
         @if ($today?->approval_status === 'pending')
-            <div class="alert-warning"><x-icon name="alert" class="h-5 w-5 shrink-0 mt-px" /><span><b>Menunggu review HR.</b> {{ $today->approval_note }}</span></div>
+            <div class="alert-warning"><x-icon name="alert" class="h-5 w-5 shrink-0 mt-px" /><span><b>Menunggu persetujuan HR.</b> {{ $today->approval_note }}</span></div>
         @endif
 
         {{-- Form absen --}}
@@ -88,14 +89,15 @@
 
             <div id="gps-box" class="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
                 <span id="gps-dot" class="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-amber-400"></span>
-                <p id="gps-status">Mengambil lokasi GPS…</p>
+                <p id="gps-status" class="flex-1">Mengambil lokasi GPS…</p>
+                <button type="button" id="gps-refresh" class="shrink-0 rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50">Refresh lokasi</button>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
-                <button type="submit" formaction="{{ route('absen.check-in') }}" @disabled($in)
-                    class="punch-btn btn-primary !py-3.5 !text-base">Check-in</button>
-                <button type="submit" formaction="{{ route('absen.check-out') }}" @disabled(! $in || $out)
-                    class="punch-btn btn-dark !py-3.5 !text-base">Check-out</button>
+                <button type="submit" formaction="{{ route('absen.check-in') }}" @disabled($in || $out)
+                    class="punch-btn btn-primary !py-3.5 !text-base">Work On</button>
+                <button type="submit" formaction="{{ route('absen.check-out') }}" @disabled($out)
+                    class="punch-btn btn-dark !py-3.5 !text-base">Work Off</button>
             </div>
         </form>
     </div>
@@ -123,7 +125,7 @@
                         await this.$refs.video.play();
                         this.ready = true;
                     } catch (e) {
-                        this.error = 'Kamera tidak bisa diakses. Izinkan akses kamera di browser, dan pastikan situs dibuka lewat HTTPS.';
+                        this.error = 'Izinkan akses kamera untuk mengambil foto absensi. Pastikan situs dibuka lewat HTTPS.';
                     } finally {
                         this.starting = false;
                     }
@@ -174,7 +176,11 @@
 
             function setState(kind, text) {
                 status.textContent = text;
-                const tone = { ok: ['bg-emerald-500', 'bg-emerald-50 text-emerald-800'], err: ['bg-rose-500', 'bg-rose-50 text-rose-800'] }[kind];
+                const tone = {
+                    ok: ['bg-emerald-500', 'bg-emerald-50 text-emerald-800'],
+                    err: ['bg-rose-500', 'bg-rose-50 text-rose-800'],
+                    wait: ['bg-amber-400', 'bg-amber-50 text-amber-800'],
+                }[kind];
                 dot.className = 'h-2.5 w-2.5 shrink-0 rounded-full ' + tone[0];
                 box.className = 'flex items-center gap-3 rounded-xl px-4 py-3 text-sm ' + tone[1];
             }
@@ -196,6 +202,11 @@
             }
 
             function showBranch(lat, lng) {
+                if (@json($bebasLokasi)) {
+                    detect.textContent = 'Bebas lokasi: bisa absen di mana saja';
+                    detect.className = 'font-medium text-slate-900';
+                    return;
+                }
                 let best = null;
                 for (const b of allowed) {
                     const d = distanceM(lat, lng, b.lat, b.lng);
@@ -207,20 +218,30 @@
                 detect.className = 'font-medium ' + (best ? 'text-slate-900' : 'text-rose-600');
             }
 
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                    latInput.value = pos.coords.latitude;
-                    lngInput.value = pos.coords.longitude;
-                    showBranch(pos.coords.latitude, pos.coords.longitude);
-                    setState('ok', 'Lokasi terbaca (akurasi ±' + Math.round(pos.coords.accuracy) + ' m).');
-                },
-                (err) => {
-                    detect.textContent = 'Lokasi belum terbaca';
-                    detect.className = 'font-medium text-rose-600';
-                    setState('err', 'Lokasi tidak terbaca: ' + err.message + '. Izinkan akses lokasi di browser.');
-                },
-                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-            );
+            // Membaca GPS. Dipanggil saat halaman dibuka dan saat tombol "Refresh lokasi" ditekan.
+            const refreshBtn = document.getElementById('gps-refresh');
+            function locate() {
+                refreshBtn.disabled = true;
+                setState('wait', 'Mencari lokasi…');
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        latInput.value = pos.coords.latitude;
+                        lngInput.value = pos.coords.longitude;
+                        showBranch(pos.coords.latitude, pos.coords.longitude);
+                        setState('ok', 'Lokasi terbaca (akurasi ±' + Math.round(pos.coords.accuracy) + ' m).');
+                        refreshBtn.disabled = false;
+                    },
+                    (err) => {
+                        detect.textContent = 'Lokasi belum terbaca';
+                        detect.className = 'font-medium text-rose-600';
+                        setState('err', err.code === 1 ? 'Izinkan akses lokasi untuk melanjutkan, lalu tekan Refresh lokasi.' : 'Aktifkan GPS untuk melanjutkan absensi, lalu tekan Refresh lokasi.');
+                        refreshBtn.disabled = false;
+                    },
+                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+                );
+            }
+            refreshBtn.addEventListener('click', locate);
+            locate();
 
             form.addEventListener('submit', (e) => {
                 if (!photoInput.files.length) {
