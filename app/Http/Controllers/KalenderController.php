@@ -7,7 +7,6 @@ use App\Models\BusinessTrip;
 use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
-use App\Models\User;
 use App\Services\AttendanceDetailService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -15,8 +14,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 /**
- * Kalender: kehadiran pribadi per hari, ulang tahun karyawan, dan (untuk yang punya izin Log Absensi)
- * siapa saja yang hadir, izin/cuti, dinas, atau tidak hadir pada tanggal yang dipilih.
+ * Kalender: kehadiran pribadi per hari, ulang tahun karyawan, dan siapa saja yang hadir atau tidak hadir
+ * pada tanggal yang dipilih. Semua user yang punya kalender.view bisa melihat daftar ini (nama dan status saja).
  */
 class KalenderController extends Controller
 {
@@ -44,7 +43,8 @@ class KalenderController extends Controller
             $summary = $result['summary'];
         }
 
-        $scoped = $this->scopedEmployees($user);
+        // Semua user bisa melihat nama, perusahaan, dan status karyawan aktif (hadir, tidak hadir, ulang tahun)
+        $scoped = Employee::query()->where('status', 'Active')->with(['workSchedule.days', 'company']);
 
         $birthdays = $selectedDate
             ? (clone $scoped)->whereMonth('birth_date', $selectedDate->month)->whereDay('birth_date', $selectedDate->day)
@@ -53,9 +53,7 @@ class KalenderController extends Controller
                 ->values()
             : collect();
 
-        $roster = ($selectedDate && $user->can('attendance.logs.view'))
-            ? $this->roster($scoped, $selectedDate)
-            : null;
+        $roster = $selectedDate ? $this->roster($scoped, $selectedDate) : null;
 
         return view('kalender.index', [
             'month' => $month,
@@ -70,20 +68,6 @@ class KalenderController extends Controller
             'isCurrentMonth' => $month->isSameMonth(now()),
             'hasEmployee' => (bool) $employee,
         ]);
-    }
-
-    /** Karyawan aktif yang boleh dilihat user: semua untuk akses semua cabang, selain itu satu cabang. */
-    private function scopedEmployees(User $user): Builder
-    {
-        $query = Employee::query()->where('status', 'Active')->with(['workSchedule.days', 'company']);
-
-        if ($user->hasAllBranchAccess()) {
-            return $query;
-        }
-
-        $branchId = $user->branch_id ?? $user->employee?->branch_id;
-
-        return $branchId ? $query->inBranch($branchId) : $query->whereRaw('1 = 0');
     }
 
     /**

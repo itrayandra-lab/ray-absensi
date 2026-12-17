@@ -96,4 +96,20 @@ class KalenderTest extends TestCase
             ->assertSee('Tidak Hadir')
             ->assertSee('Budi Mangkir');
     }
+
+    public function test_roster_is_visible_to_any_user_with_calendar_permission(): void
+    {
+        // Karyawan biasa tanpa izin log absensi tetap melihat siapa yang tidak hadir
+        $viewer = User::factory()->create(['role' => User::ROLE_EMPLOYEE, 'name' => 'Karyawan Biasa']);
+        $this->enrolledEmployee($viewer, 'K030');
+        $viewer->givePermissionTo(Permission::findOrCreate('kalender.view', 'web'));
+
+        $other = User::factory()->create(['role' => User::ROLE_EMPLOYEE, 'name' => 'Rina Mangkir']);
+        $this->enrolledEmployee($other, 'K031');
+
+        $this->actingAs($viewer)->get(route('kalender.index', ['month' => '2026-12', 'date' => '2026-12-15']))
+            ->assertOk()
+            ->assertSee('Tidak Hadir')
+            ->assertSee('Rina Mangkir');
+    }
 }
