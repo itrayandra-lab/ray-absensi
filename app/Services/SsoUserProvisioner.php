@@ -20,8 +20,12 @@ class SsoUserProvisioner
         $email = mb_strtolower(trim($profile['email']));
         $sub = $profile['sub'] ?? null;
 
+        // Urutan: ID SSO, email akun, lalu akun karyawan dengan email yang sama. Akun karyawan hanya dipakai
+        // kalau belum punya email sendiri (akun lama yang login pakai ID karyawan); yang sudah punya email tidak diambil alih.
         $user = ($sub ? User::where('sso_sub', $sub)->first() : null)
             ?? User::whereRaw('LOWER(email) = ?', [$email])->first()
+            ?? Employee::whereRaw('LOWER(email) = ?', [$email])
+                ->whereHas('user', fn ($q) => $q->whereNull('email'))->first()?->user
             ?? new User();
 
         $user->fill([

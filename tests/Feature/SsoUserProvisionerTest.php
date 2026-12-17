@@ -54,6 +54,20 @@ class SsoUserProvisionerTest extends TestCase
         $this->assertSame(1, User::count());
     }
 
+    public function test_sso_login_reuses_employee_account_that_has_no_email_instead_of_creating_a_duplicate(): void
+    {
+        // Akun lama dibuat dari data karyawan: login pakai ID karyawan, email akun kosong
+        $local = User::create(['name' => 'Achmad Jaelani', 'email' => null, 'password' => 'password', 'role' => User::ROLE_EMPLOYEE]);
+        $employee = $this->employeeRow('elan.saja@gmail.com');
+        $employee->update(['user_id' => $local->id]);
+
+        $user = app(SsoUserProvisioner::class)->provision(['sub' => 'sso-123', 'email' => 'elan.saja@gmail.com', 'name' => 'Achmad Jaelani']);
+
+        $this->assertSame($local->id, $user->id);
+        $this->assertSame(1, User::count());
+        $this->assertSame('sso-123', $user->fresh()->sso_sub);
+    }
+
     public function test_sso_login_does_not_touch_an_employee_already_linked_to_another_account(): void
     {
         $employee = $this->employeeRow('dobel@example.test');
