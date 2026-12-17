@@ -10,45 +10,28 @@ class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_login_screen_can_be_rendered(): void
+    public function test_login_page_only_offers_sso_login(): void
     {
-        $response = $this->get('/login');
-
-        $response->assertStatus(200);
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('name="login"', false)
+            ->assertDontSee('name="password"', false)
+            ->assertSee(route('sso.redirect'), false);
     }
 
-    public function test_users_can_authenticate_using_the_login_screen(): void
+    public function test_password_login_is_no_longer_accepted(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => User::ROLE_EMPLOYEE, 'password' => bcrypt('password')]);
 
-        $response = $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'password',
-        ]);
-
-        $this->assertAuthenticated();
-        $response->assertRedirect(route('home', absolute: false));
-    }
-
-    public function test_users_can_not_authenticate_with_invalid_password(): void
-    {
-        $user = User::factory()->create();
-
-        $this->post('/login', [
-            'email' => $user->email,
-            'password' => 'wrong-password',
-        ]);
-
+        $this->post('/login', ['login' => $user->email, 'password' => 'password'])->assertStatus(405);
         $this->assertGuest();
     }
 
     public function test_users_can_logout(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => User::ROLE_EMPLOYEE]);
 
-        $response = $this->actingAs($user)->post('/logout');
-
+        $this->actingAs($user)->post('/logout')->assertRedirect('/');
         $this->assertGuest();
-        $response->assertRedirect('/');
     }
 }

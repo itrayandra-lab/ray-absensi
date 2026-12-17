@@ -7,7 +7,7 @@
     </x-slot>
 
     <div>
-        <div class="max-w-5xl space-y-4">
+        <div class="space-y-4">
             @include('admin.partials.flash')
 
             @include('admin.partials.list-toolbar', ['placeholder' => 'Cari nama atau alamat cabang'])

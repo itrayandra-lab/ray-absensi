@@ -91,6 +91,7 @@ class RecapService
             }
 
             return [
+                'employee_id' => $employee->id,
                 'employee_code' => $employee->employee_code,
                 'name' => $employee->name,
                 'company' => $employee->company_name ?? '-',

@@ -7,6 +7,7 @@ use Illuminate\Broadcasting\Channel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Str;
 
 /** Pengumuman terbit: dikirim ke semua browser yang sedang membuka Home, tanpa perlu reload. */
 class AnnouncementPublished implements ShouldBroadcastNow
@@ -34,11 +35,9 @@ class AnnouncementPublished implements ShouldBroadcastNow
         return [
             'id' => $this->announcement->id,
             'title' => $this->announcement->title,
-            'body' => $this->announcement->body,
+            'excerpt' => Str::limit($this->announcement->body, 120),
             'published_at' => $this->announcement->publish_at?->translatedFormat('d M Y'),
-            'attachment_url' => $this->announcement->attachment_path
-                ? asset('storage/'.$this->announcement->attachment_path)
-                : null,
+            'url' => route('pengumuman.show', $this->announcement),
         ];
     }
 }

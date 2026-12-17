@@ -14,6 +14,7 @@
             'violet' => 'bg-violet-50 text-violet-700',
             'rose' => 'bg-rose-50 text-rose-700',
             'slate' => 'bg-slate-100 text-slate-500',
+            'indigo' => 'bg-indigo-50 text-indigo-700',
         ];
         $params = fn (array $extra = []) => array_merge(['month' => $month->format('Y-m'), 'filter' => $filter], $extra);
     @endphp
@@ -24,24 +25,28 @@
             <a href="{{ route('riwayat.index', ['month' => $prevMonth, 'filter' => $filter]) }}" class="btn-secondary !px-3 !py-2">‹ Sebelumnya</a>
             <span class="font-semibold text-slate-900">{{ $month->translatedFormat('F Y') }}</span>
             @if ($isCurrentMonth)
-                <span class="w-28 text-right text-xs text-slate-400">Bulan ini</span>
+                <span class="w-28 text-right text-sm text-slate-400">Bulan ini</span>
             @else
                 <a href="{{ route('riwayat.index', ['month' => $nextMonth, 'filter' => $filter]) }}" class="btn-secondary !px-3 !py-2">Berikutnya ›</a>
             @endif
         </div>
 
         {{-- Ringkasan --}}
-        <section class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <section class="card grid grid-cols-4 gap-x-2 gap-y-5 p-4 text-center">
             @foreach ([
                 'hadir' => ['Hadir', 'text-emerald-600'],
+                'tepat' => ['Tepat waktu', 'text-emerald-600'],
                 'terlambat' => ['Terlambat', 'text-amber-600'],
                 'dinas' => ['Dinas', 'text-sky-600'],
                 'izin' => ['Izin & Cuti', 'text-violet-600'],
-                'tanpa' => ['Alpa', 'text-rose-600'],
+                'tanpa' => ['Tidak Hadir', 'text-rose-600'],
+                'libur' => ['Hari libur', 'text-slate-700'],
+                'tidak_masuk' => ['Tidak absen masuk', 'text-indigo-600'],
+                'tidak_pulang' => ['Tidak absen pulang', 'text-indigo-600'],
             ] as $key => [$label, $color])
-                <div class="card p-4 text-center">
-                    <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $label }}</p>
-                    <p class="mt-1 text-2xl font-bold tabular-nums {{ $color }}">{{ $summary[$key] }}</p>
+                <div class="min-w-0">
+                    <p class="text-xs font-medium leading-snug text-slate-600 sm:text-sm">{{ $label }}</p>
+                    <p class="mt-1 text-xl font-bold tabular-nums sm:text-2xl {{ $color }}">{{ $summary[$key] }}</p>
                 </div>
             @endforeach
         </section>
@@ -50,66 +55,96 @@
         <div class="grid grid-cols-3 gap-1 rounded-2xl bg-slate-200/70 p-1">
             @foreach ($filters as $key => $label)
                 <a href="{{ route('riwayat.index', $params(['filter' => $key])) }}"
-                    class="rounded-xl px-2 py-2 text-center text-xs font-semibold transition sm:text-sm {{ $filter === $key ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600' }}">
+                    class="rounded-xl px-2 py-2.5 text-center text-sm font-semibold transition {{ $filter === $key ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600' }}">
                     {{ $label }}
                 </a>
             @endforeach
         </div>
 
+        {{-- Periode dalam kalimat biasa --}}
+        <p class="text-center text-sm text-slate-600">
+            Periode absen <span class="font-semibold text-slate-800">{{ $periodStart->translatedFormat('j M') }} – {{ $periodEnd->translatedFormat('j M Y') }}</span>
+        </p>
+
         {{-- Legenda status (FR-E8): arti setiap label di daftar --}}
         <details class="card p-4 text-sm text-slate-600">
             <summary class="cursor-pointer font-semibold text-slate-800">Arti status</summary>
-            <dl class="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+            <dl class="mt-3 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
                 <div><dt class="font-semibold text-emerald-700 inline">Tepat waktu</dt> — masuk sebelum jam masuk + toleransi.</div>
                 <div><dt class="font-semibold text-amber-700 inline">Terlambat</dt> — masuk setelah jam masuk + toleransi.</div>
                 <div><dt class="font-semibold text-sky-700 inline">Dinas</dt> — dinas luar kota yang disetujui; absen tidak dibatasi radius.</div>
                 <div><dt class="font-semibold text-violet-700 inline">Izin & Cuti</dt> — pengajuan yang disetujui.</div>
                 <div><dt class="font-semibold text-slate-700 inline">Libur</dt> — hari libur atau bukan hari kerja sesuai jam kerja.</div>
-                <div><dt class="font-semibold text-rose-700 inline">Alpa</dt> — hari kerja lewat tanpa absen dan tanpa pengajuan.</div>
+                <div><dt class="font-semibold text-rose-700 inline">Tidak Hadir</dt> — hari kerja tanpa jam masuk dan jam pulang, dan tanpa pengajuan.</div>
                 <div><dt class="font-semibold text-amber-700 inline">Belum absen</dt> — hari ini, belum ada absen.</div>
-                <div><dt class="font-semibold text-indigo-700 inline">Buat pengajuan absen</dt> — absen hari itu belum lengkap; tombolnya membuka form pengajuan.</div>
+                <div><dt class="font-semibold text-indigo-700 inline">Buat Pengajuan</dt> — absen hari itu belum lengkap; tombolnya membuka form pengajuan.</div>
             </dl>
         </details>
 
         {{-- Daftar per hari --}}
-        <section class="card divide-y divide-slate-100 overflow-hidden">
-            @forelse ($days as $day)
-                <div class="flex items-center gap-4 p-4 {{ $day['tone'] === 'slate' ? 'opacity-70' : '' }}">
-                    <div class="w-12 shrink-0 text-center">
-                        <p class="text-lg font-bold leading-none text-slate-900">{{ $day['date']->format('d') }}</p>
-                        <p class="mt-1 text-[11px] uppercase text-slate-500">{{ $day['date']->translatedFormat('D') }}</p>
-                    </div>
+        <section class="card overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full table-fixed text-left text-base">
+                    <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:text-sm">
+                        <tr>
+                            <th scope="col" class="w-16 px-3 py-3 text-center">Tanggal</th>
+                            <th scope="col" class="px-3 py-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($days as $day)
+                            <tr class="align-middle {{ $day['tone'] === 'slate' ? 'opacity-70' : '' }}">
+                                <td class="px-3 py-4 text-center">
+                                    <p class="text-2xl font-bold leading-none text-slate-900">{{ $day['date']->format('d') }}</p>
+                                    <p class="mt-1 text-sm uppercase text-slate-500">{{ $day['date']->translatedFormat('D') }}</p>
+                                </td>
 
-                    <div class="min-w-0 flex-1 text-sm">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $tones[$day['tone']] }}">{{ $day['label'] }}</span>
-                            @if ($day['pending'])
-                                <span class="text-xs text-amber-600">Menunggu persetujuan</span>
-                            @endif
-                            @if ($day['fixType'])
-                                <a href="{{ route('pengajuan.index', ['jenis' => 'koreksi', 'tanggal' => $day['date']->toDateString(), 'tipe' => $day['fixType']]) }}"
-                                    class="rounded-lg border border-indigo-200 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Buat pengajuan absen</a>
-                            @endif
-                        </div>
-                        <p class="mt-1 text-xs text-slate-500">
-                            @if ($day['hasPunch'])
-                                Masuk <span class="font-mono font-medium text-slate-700">{{ $day['in'] ?? '--:--' }}</span>
-                                · Pulang <span class="font-mono font-medium text-slate-700">{{ $day['out'] ?? '--:--' }}</span>
-                            @elseif ($day['hours'])
-                                Jadwal {{ $day['hours'] }}
-                            @endif
-                        </p>
-                    </div>
-                </div>
-            @empty
-                <p class="p-6 text-center text-sm text-slate-500">
-                    @if ($filter === 'tanpa')
-                        Tidak ada hari Alpa di bulan ini.
-                    @else
-                        Belum ada riwayat absensi. Riwayat absensi Anda akan muncul setelah melakukan Work On.
-                    @endif
-                </p>
-            @endforelse
+                                <td class="px-3 py-4">
+                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-2">
+                                        <span class="whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold {{ $tones[$day['tone']] }}">{{ $day['kehadiran'] }}</span>
+                                        @if ($day['ketepatan'])
+                                            <span class="text-sm {{ $day['ketepatan'] === 'Terlambat' ? 'font-semibold text-amber-600' : 'text-slate-600' }}">{{ $day['ketepatan'] }}</span>
+                                        @endif
+                                        @if ($day['fixType'])
+                                            <a href="{{ route('pengajuan.index', ['jenis' => 'koreksi', 'tanggal' => $day['date']->toDateString(), 'tipe' => $day['fixType']]) }}"
+                                                class="ml-auto inline-flex items-center rounded-lg border border-indigo-200 px-3 py-1.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">Buat Pengajuan</a>
+                                        @endif
+                                    </div>
+                                    @if ($day['pending'])
+                                        <p class="mt-1.5 text-sm text-amber-600">Menunggu persetujuan</p>
+                                    @endif
+                                    @if (! $day['hasPunch'] && $day['noPunch'])
+                                        <p class="mt-1.5 text-sm font-medium text-rose-600">Tidak ada jam masuk dan jam pulang</p>
+                                    @elseif (! $day['hasPunch'] && $day['hours'])
+                                        <p class="mt-1.5 text-sm text-slate-500">Jadwal {{ $day['hours'] }}</p>
+                                    @endif
+                                    @if ($day['hasPunch'])
+                                        <dl class="mt-3 grid max-w-xs grid-cols-2 gap-2">
+                                            <div class="rounded-xl bg-slate-50 px-3 py-2">
+                                                <dt class="text-sm text-slate-500">Masuk</dt>
+                                                <dd class="font-mono text-lg font-semibold text-slate-900">{{ $day['in'] ?? '–' }}</dd>
+                                            </div>
+                                            <div class="rounded-xl bg-slate-50 px-3 py-2">
+                                                <dt class="text-sm text-slate-500">Pulang</dt>
+                                                <dd class="font-mono text-lg font-semibold text-slate-900">{{ $day['out'] ?? '–' }}</dd>
+                                            </div>
+                                        </dl>
+                                    @endif
+                                </td>                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="2" class="p-6 text-center text-sm text-slate-500">
+                                    @if ($filter === 'tanpa')
+                                        Tidak ada hari Tidak Hadir di periode ini.
+                                    @else
+                                        Belum ada riwayat absensi. Riwayat absensi Anda akan muncul setelah melakukan absen masuk.
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </section>
     </div>
 </x-app-layout>

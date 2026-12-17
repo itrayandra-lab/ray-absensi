@@ -11,7 +11,7 @@ class OvertimeRequest extends Model
 {
     protected $fillable = [
         'employee_id', 'work_date', 'start_time', 'end_time', 'hours', 'reason',
-        'status', 'reviewed_by', 'reviewed_note', 'reviewed_at',
+        'status', 'reviewed_by', 'reviewed_note', 'reviewed_at', 'spl_number',
     ];
 
     protected function casts(): array

@@ -50,7 +50,7 @@ class AnnouncementBroadcastTest extends TestCase
         Event::assertDispatched(AnnouncementPublished::class, fn ($event) => $event->announcement->is($announcement));
     }
 
-    public function test_broadcast_payload_carries_title_body_and_attachment_url(): void
+    public function test_broadcast_payload_carries_summary_and_detail_url(): void
     {
         $announcement = Announcement::create([
             'title' => 'Libur', 'body' => 'Kantor tutup.', 'publish_at' => now(),
@@ -60,8 +60,9 @@ class AnnouncementBroadcastTest extends TestCase
         $payload = (new AnnouncementPublished($announcement))->broadcastWith();
 
         $this->assertSame('Libur', $payload['title']);
-        $this->assertSame('Kantor tutup.', $payload['body']);
-        $this->assertStringEndsWith('/storage/announcements/jadwal.pdf', $payload['attachment_url']);
+        $this->assertSame('Kantor tutup.', $payload['excerpt']);
+        $this->assertStringEndsWith('/pengumuman/'.$announcement->id, $payload['url']);
+        $this->assertArrayNotHasKey('attachment_url', $payload);
         $this->assertSame('announcement.published', (new AnnouncementPublished($announcement))->broadcastAs());
     }
 

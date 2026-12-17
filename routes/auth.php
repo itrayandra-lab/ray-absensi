@@ -4,39 +4,21 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
-use App\Http\Controllers\Auth\EmployeeRegistrationController;
-use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
-use App\Http\Controllers\Auth\PasswordResetLinkController;
-use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\SsoController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
+// Login hanya lewat SSO Raycorp. Form login manual, registrasi, dan reset password sudah dihapus.
 Route::middleware('guest')->group(function () {
-    // Registrasi karyawan: pilih nama dari data HR, lalu buat email dan password
-    Route::get('register', [EmployeeRegistrationController::class, 'create'])
-        ->name('register');
-
-    Route::post('register', [EmployeeRegistrationController::class, 'store'])
-        ->name('register.store');
-
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 
-    Route::post('login', [AuthenticatedSessionController::class, 'store']);
+    Route::get('auth/sso/redirect', [SsoController::class, 'redirect'])
+        ->name('sso.redirect');
 
-    Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
-        ->name('password.request');
-
-    Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
-        ->middleware('throttle:5,1')
-        ->name('password.email');
-
-    Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
-        ->name('password.reset');
-
-    Route::post('reset-password', [NewPasswordController::class, 'store'])
-        ->name('password.store');
+    Route::get('auth/sso/callback', [SsoController::class, 'callback'])
+        ->name('sso.callback');
 });
 
 Route::middleware('auth')->group(function () {

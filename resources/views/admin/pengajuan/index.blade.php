@@ -10,7 +10,7 @@
     @endphp
 
     <div>
-        <div class="max-w-6xl space-y-4">
+        <div class="space-y-4">
             @include('admin.partials.flash')
 
             {{-- Jenis pengajuan --}}

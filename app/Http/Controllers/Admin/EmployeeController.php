@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\EmployeeExport;
 use App\Support\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
@@ -14,6 +15,7 @@ use App\Models\WorkSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\View\View;
 
 /**
@@ -22,6 +24,26 @@ use Illuminate\View\View;
 class EmployeeController extends Controller
 {
     public function index(Request $request): View
+    {
+        $employees = ListQuery::paginate($this->employeeQuery($request), $request);
+        $scope = $this->branchScope($request);
+        $companyOptions = Company::orderBy('nama')->pluck('nama', 'id')->all();
+        $branchOptions = Branch::query()->when($scope, fn ($q) => $q->whereKey($scope))->orderBy('name')->pluck('name', 'id')->all();
+        $divisionOptions = Division::orderBy('name')->pluck('name', 'id')->all();
+
+        return view('admin.employees.index', compact('employees', 'companyOptions', 'branchOptions', 'divisionOptions'));
+    }
+
+    /** Export data karyawan sesuai filter yang sedang dipakai di daftar. */
+    public function export(Request $request)
+    {
+        $rows = $this->employeeQuery($request)->get();
+
+        return Excel::download(new EmployeeExport($rows), 'data-karyawan-'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /** Daftar karyawan dengan pencarian, filter, dan pembatasan cabang. Dipakai daftar dan export. */
+    private function employeeQuery(Request $request)
     {
         $scope = $this->branchScope($request);
 
@@ -45,12 +67,7 @@ class EmployeeController extends Controller
             $query->where('division_id', (int) $divisionId);
         }
 
-        $employees = ListQuery::paginate($query, $request);
-        $companyOptions = Company::orderBy('nama')->pluck('nama', 'id')->all();
-        $branchOptions = Branch::query()->when($scope, fn ($q) => $q->whereKey($scope))->orderBy('name')->pluck('name', 'id')->all();
-        $divisionOptions = Division::orderBy('name')->pluck('name', 'id')->all();
-
-        return view('admin.employees.index', compact('employees', 'companyOptions', 'branchOptions', 'divisionOptions'));
+        return $query;
     }
 
     public function create(Request $request): View
@@ -64,7 +81,7 @@ class EmployeeController extends Controller
     {
         $data = $this->validated($request);
 
-        DB::transaction(function () use ($data) {
+        DB::transaction(function () use ($data, $request) {
             $user = null;
             if (! empty($data['login_email'])) {
                 $user = User::create([
@@ -75,7 +92,7 @@ class EmployeeController extends Controller
                 ]);
             }
 
-            $employee = Employee::create(array_merge($this->identity($data), [
+            $employee = Employee::create(array_merge($this->identity($data, $request), [
                 'user_id' => $user?->id,
                 'branch_id' => $data['branch_id'],
                 'work_schedule_id' => $data['work_schedule_id'],
@@ -102,8 +119,8 @@ class EmployeeController extends Controller
         $this->authorizeBranch($request, $employee);
         $data = $this->validated($request, $employee);
 
-        DB::transaction(function () use ($data, $employee) {
-            $employee->update(array_merge($this->identity($data), [
+        DB::transaction(function () use ($data, $employee, $request) {
+            $employee->update(array_merge($this->identity($data, $request), [
                 'branch_id' => $data['branch_id'],
                 'work_schedule_id' => $data['work_schedule_id'],
                 'position_id' => $data['position_id'],
@@ -159,9 +176,13 @@ class EmployeeController extends Controller
         abort_if($scope && ! $employee->allowedBranches()->contains('id', $scope), 403);
     }
 
-    private function identity(array $data): array
+    /**
+     * Data karyawan yang boleh diubah user ini. Data sensitif dan akhir kontrak tidak ditulis
+     * kalau user tidak punya izinnya, jadi nilai lama tidak tertimpa.
+     */
+    private function identity(array $data, Request $request): array
     {
-        return [
+        $attributes = [
             'employee_code' => $data['employee_code'],
             'name' => $data['name'],
             'company_id' => $data['company_id'],
@@ -170,7 +191,27 @@ class EmployeeController extends Controller
             'phone' => $data['phone'],
             'status' => $data['status'],
             'join_date' => $data['join_date'],
+            'birth_date' => $data['birth_date'],
+            'gender' => $data['gender'] ?? null,
+            'place_of_birth' => $data['place_of_birth'] ?? null,
+            'religion' => $data['religion'] ?? null,
+            'additional_phone' => $data['additional_phone'] ?? null,
+            'citizen_address' => $data['citizen_address'] ?? null,
+            'residential_address' => $data['residential_address'] ?? null,
+            'postal_code' => $data['postal_code'] ?? null,
         ];
+
+        $user = $request->user();
+        if ($user->can('employees.sensitive')) {
+            foreach (['nik', 'npwp', 'bank_name', 'bank_account', 'bank_account_holder', 'bpjs_ketenagakerjaan', 'bpjs_ketenagakerjaan_date', 'bpjs_kesehatan', 'bpjs_kesehatan_date'] as $key) {
+                $attributes[$key] = $data[$key] ?? null;
+            }
+        }
+        if ($user->can('employees.contract')) {
+            $attributes['contract_end_date'] = $data['contract_end_date'] ?? null;
+        }
+
+        return $attributes;
     }
 
     private function validated(Request $request, ?Employee $employee = null): array
@@ -187,6 +228,24 @@ class EmployeeController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
             'status' => ['required', 'in:Active,Resigned,Terminated'],
             'join_date' => ['nullable', 'date'],
+            'birth_date' => ['nullable', 'date'],
+            'gender' => ['nullable', 'in:Laki-Laki,Perempuan'],
+            'place_of_birth' => ['nullable', 'string', 'max:100'],
+            'religion' => ['nullable', 'string', 'max:30'],
+            'additional_phone' => ['nullable', 'string', 'max:30'],
+            'citizen_address' => ['nullable', 'string', 'max:1000'],
+            'residential_address' => ['nullable', 'string', 'max:1000'],
+            'postal_code' => ['nullable', 'string', 'max:10'],
+            'contract_end_date' => ['nullable', 'date'],
+            'nik' => ['nullable', 'string', 'max:20'],
+            'npwp' => ['nullable', 'string', 'max:30'],
+            'bank_name' => ['nullable', 'string', 'max:100'],
+            'bank_account' => ['nullable', 'string', 'max:30'],
+            'bank_account_holder' => ['nullable', 'string', 'max:150'],
+            'bpjs_ketenagakerjaan' => ['nullable', 'string', 'max:30'],
+            'bpjs_ketenagakerjaan_date' => ['nullable', 'date'],
+            'bpjs_kesehatan' => ['nullable', 'string', 'max:30'],
+            'bpjs_kesehatan_date' => ['nullable', 'date'],
 
             // Jam kerja (boleh dikosongkan, diisi sebelum karyawan bisa absen)
             'work_schedule_id' => ['nullable', 'exists:work_schedules,id'],
@@ -207,7 +266,7 @@ class EmployeeController extends Controller
         $scope = $this->branchScope($request);
         abort_if($scope && ! in_array($scope, $data['branch_ids'], true), 403, 'Cabang Anda harus termasuk cabang absen karyawan ini.');
 
-        foreach (['division_id', 'email', 'phone', 'join_date', 'work_schedule_id', 'position_id', 'login_email', 'password'] as $key) {
+        foreach (['division_id', 'email', 'phone', 'join_date', 'birth_date', 'work_schedule_id', 'position_id', 'login_email', 'password'] as $key) {
             $data[$key] = $data[$key] ?? null;
         }
         return $data;

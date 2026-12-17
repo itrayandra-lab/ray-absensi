@@ -72,7 +72,7 @@
                     <button class="btn-primary w-full sm:w-auto">Kirim pengajuan absen</button>
                 </form>
 
-                @include('pengajuan.partials.history', ['rows' => $corrections, 'title' => 'Riwayat pengajuan absen', 'labelFn' => fn ($r) => $r->work_date->translatedFormat('d M Y').' · '.$r->reason, 'statusLabel' => $statusLabel, 'statusTone' => $statusTone, 'note' => 'reviewed_note'])
+                @include('pengajuan.partials.corrections', ['rows' => $corrections, 'statusLabel' => $statusLabel, 'statusTone' => $statusTone])
             </section>
 
             {{-- Dinas --}}

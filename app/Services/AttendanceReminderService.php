@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AppSetting;
 use App\Models\Attendance;
 use App\Models\BusinessTrip;
 use App\Models\Employee;
@@ -40,7 +41,7 @@ class AttendanceReminderService
     /** Tanggal cut-off di bulan yang ditunjuk (dibatasi jumlah hari di bulan itu). */
     private static function cutoffIn(Carbon $monthStart): Carbon
     {
-        $day = min((int) config('attendance.cutoff_day'), $monthStart->daysInMonth);
+        $day = min(AppSetting::cutoffDay(), $monthStart->daysInMonth);
 
         return $monthStart->copy()->day($day)->startOfDay();
     }

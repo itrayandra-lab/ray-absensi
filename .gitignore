@@ -22,3 +22,6 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Data karyawan dari Excel HR (berisi NIK, NPWP, rekening): jangan masuk git
+/storage/app/imports/

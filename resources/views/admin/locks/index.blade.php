@@ -4,7 +4,7 @@
     </x-slot>
 
     <div>
-        <div class="max-w-3xl space-y-6">
+        <div class="space-y-6">
             @include('admin.partials.flash')
 
             <section class="card space-y-3 p-5">

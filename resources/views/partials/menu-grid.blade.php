@@ -16,9 +16,13 @@
         <h2 class="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-400">{{ $label }}</h2>
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             @foreach ($items as $item)
-                <a href="{{ route($item['route']) }}" class="group card flex items-start gap-4 p-5 transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md">
+                <a href="{{ str_starts_with($item['route'], 'http') ? $item['route'] : route($item['route']) }}" class="group card flex items-start gap-4 p-5 transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md">
                     <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl transition {{ $tones[$item['color']] }}">
-                        <x-icon :name="$item['icon']" class="h-6 w-6" />
+                        @if (str_ends_with($item['icon'], '.png'))
+                            <img src="{{ asset($item['icon']) }}" alt="" class="h-6 w-6 rounded-md object-contain">
+                        @else
+                            <x-icon :name="$item['icon']" class="h-6 w-6" />
+                        @endif
                     </span>
                     <span class="min-w-0">
                         <span class="block font-semibold text-slate-900">{{ $item['title'] }}</span>

@@ -2,7 +2,11 @@
 
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\PushTokenController;
+use App\Http\Controllers\KontakController;
+use App\Http\Controllers\ProfileChangeController;
 use App\Http\Controllers\Admin\AttendanceLockController;
+use App\Http\Controllers\Admin\CutoffSettingController;
+use App\Http\Controllers\Admin\SplController;
 use App\Http\Controllers\Admin\LocationEventController;
 use App\Http\Controllers\Admin\AttendanceLogController;
 use App\Http\Controllers\Admin\AttendanceReviewController;
@@ -21,6 +25,7 @@ use App\Http\Controllers\Admin\WorkScheduleController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceFlowController;
 use App\Http\Controllers\AttendanceHistoryController;
+use App\Http\Controllers\KalenderController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -30,12 +35,17 @@ Route::middleware('auth')->group(function () {
 
     // Home untuk semua user: sapaan, absen, dan status hari ini
     Route::get('/', fn () => view('home'))->name('home');
+    // Detail pengumuman: hanya yang sudah terbit dan belum berakhir
+    Route::get('/pengumuman/{announcement}', fn (int $announcement) => view('pengumuman.show', [
+        'announcement' => \App\Models\Announcement::active()->findOrFail($announcement),
+    ]))->name('pengumuman.show');
     // Dashboard admin: hanya untuk yang punya izin dashboard.view (dibuka dari menu Profil)
     Route::get('/dashboard', fn () => view('dashboard'))->middleware('permission:dashboard.view')->name('dashboard');
 
     // Absen karyawan
     Route::get('/absen', [AttendanceController::class, 'show'])->name('absen.show');
     Route::get('/riwayat', [AttendanceHistoryController::class, 'index'])->name('riwayat.index');
+    Route::get('/kalender', [KalenderController::class, 'index'])->middleware('permission:kalender.view')->name('kalender.index');
     Route::post('/absen/check-in', [AttendanceController::class, 'checkIn'])->name('absen.check-in');
     Route::post('/absen/check-out', [AttendanceController::class, 'checkOut'])->name('absen.check-out');
 
@@ -48,6 +58,7 @@ Route::middleware('auth')->group(function () {
     // Pengajuan karyawan: koreksi absen, dinas, izin/cuti/sakit
     Route::get('/pengajuan', [SubmissionController::class, 'index'])->name('pengajuan.index');
     Route::post('/pengajuan/koreksi', [SubmissionController::class, 'storeCorrection'])->name('pengajuan.correction');
+    Route::get('/pengajuan/koreksi/{correction}', [SubmissionController::class, 'showCorrection'])->name('pengajuan.correction.show');
     Route::post('/pengajuan/dinas', [SubmissionController::class, 'storeTrip'])->name('pengajuan.trip');
     Route::post('/pengajuan/cuti', [SubmissionController::class, 'storeLeave'])->name('pengajuan.leave');
     Route::post('/pengajuan/lembur', [SubmissionController::class, 'storeOvertime'])->name('pengajuan.overtime');
@@ -56,10 +67,18 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifikasi/{id}/baca', [NotificationController::class, 'read'])->name('notifikasi.read');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::get('/profile/akun', [ProfileController::class, 'account'])->name('profile.account');
+    Route::get('/profile/pribadi', [ProfileController::class, 'personal'])->name('profile.personal');
+    Route::get('/profile/identitas', [ProfileController::class, 'identity'])->name('profile.identity');
     Route::get('/profile/karyawan', [ProfileController::class, 'employee'])->name('profile.employee');
-    Route::get('/profile/keamanan', [ProfileController::class, 'security'])->name('profile.security');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/profile/pribadi/ubah', [ProfileChangeController::class, 'editPersonal'])->middleware('permission:profil.edit')->name('profile.personal.edit');
+    Route::post('/profile/pribadi/ubah', [ProfileChangeController::class, 'updatePersonal'])->middleware('permission:profil.edit')->name('profile.personal.update');
+    Route::get('/profile/identitas/ubah', [ProfileChangeController::class, 'editIdentity'])->middleware('permission:profil.edit')->name('profile.identity.edit');
+    Route::post('/profile/identitas/ubah', [ProfileChangeController::class, 'updateIdentity'])->middleware('permission:profil.edit')->name('profile.identity.update');
+    Route::get('/profile/karyawan/ubah', [ProfileChangeController::class, 'editEmployee'])->middleware('permission:profil.edit')->name('profile.employee.edit');
+    Route::post('/profile/karyawan/ubah', [ProfileChangeController::class, 'updateEmployee'])->middleware('permission:profil.edit')->name('profile.employee.update');
+    Route::get('/profile/keamanan', [ProfileController::class, 'security'])->middleware('permission:akun.setting')->name('profile.security');
+    Route::post('/profile/lupa-password', [ProfileController::class, 'sendPasswordReset'])->middleware(['permission:akun.setting', 'throttle:3,1'])->name('profile.password-reset');
+    Route::get('/kontak', [KontakController::class, 'index'])->middleware('permission:kontak.view')->name('kontak.index');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
@@ -83,6 +102,14 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
 
     // Karyawan
     Route::resource('employees', EmployeeController::class)->except(['show'])->middleware('permission:employees.manage');
+    Route::get('employees/export', [EmployeeController::class, 'export'])->middleware('permission:employees.export')->name('employees.export');
+
+    // Persetujuan perubahan data pribadi dan karyawan (HR)
+    Route::middleware("permission:profil.approve")->group(function () {
+        Route::get("perubahan-profil", [ProfileChangeController::class, "index"])->name("profile-changes.index");
+        Route::post("perubahan-profil/{changeRequest}/setujui", [ProfileChangeController::class, "approve"])->name("profile-changes.approve");
+        Route::post("perubahan-profil/{changeRequest}/tolak", [ProfileChangeController::class, "reject"])->name("profile-changes.reject");
+    });
 
     // Persetujuan pengajuan (satuan dan massal)
     Route::middleware('permission:submissions.review|overtime.review')->group(function () {
@@ -134,12 +161,27 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
         Route::post('locks', [AttendanceLockController::class, 'store'])->name('locks.store');
     });
 
+    // Pengaturan cut-off payroll
+    Route::middleware('permission:settings.cutoff')->group(function () {
+        Route::get('settings/cutoff', [CutoffSettingController::class, 'index'])->name('settings.cutoff.index');
+        Route::put('settings/cutoff', [CutoffSettingController::class, 'update'])->name('settings.cutoff.update');
+    });
+
+    // Surat perintah lembur (SPL): terbit otomatis saat pengajuan lembur disetujui
+    Route::middleware('permission:spl.view')->group(function () {
+        Route::get('spl', [SplController::class, 'index'])->name('spl.index');
+        Route::get('spl/{overtime}', [SplController::class, 'show'])->name('spl.show');
+    });
+
     // Rekap
     Route::middleware('permission:reports.view')->group(function () {
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     });
     Route::middleware('permission:reports.export')->group(function () {
         Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');
+    });
+    Route::middleware('permission:reports.detail')->group(function () {
+        Route::get('reports/{employee}/detail', [ReportController::class, 'detail'])->name('reports.detail');
     });
 
     // Pengguna dan akses: atur role, cabang, dan reset password

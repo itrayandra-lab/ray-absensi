@@ -4,7 +4,7 @@
     </x-slot>
 
     <div>
-        <div class="max-w-5xl space-y-4">
+        <div class="space-y-4">
             @include('admin.partials.flash')
             <div class="flex items-center justify-between gap-3">
                 <p class="text-sm text-slate-600">Tentukan apa saja yang boleh dilakukan tiap role. Role baru bisa dibuat sesuai kebutuhan.</p>

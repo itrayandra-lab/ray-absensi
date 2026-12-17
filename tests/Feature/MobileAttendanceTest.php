@@ -56,14 +56,14 @@ class MobileAttendanceTest extends TestCase
 
         // "Tidak absen" juga ada di legenda status, jadi hanya dicek di bagian daftar harian
         $html = $this->actingAs($this->user)->get(route('riwayat.index', ['month' => '2026-11']))->getContent();
-        $listStart = strpos($html, '<section class="card divide-y divide-slate-100 overflow-hidden">');
+        $listStart = strpos($html, '<tbody class="divide-y divide-slate-100">');
         $this->assertNotFalse($listStart, 'Bagian daftar harian tidak ditemukan.');
         $this->assertStringNotContainsString('Tidak absen', substr($html, $listStart));
 
         // Filter "Tanpa absen" menampilkan hari yang kosong, bukan sebagai Alpha
         $this->actingAs($this->user)->get(route('riwayat.index', ['month' => '2026-11', 'filter' => 'tanpa']))
             ->assertOk()
-            ->assertSee('Alpa');
+            ->assertSee('Tidak Hadir');
     }
 
     public function test_bottom_navigation_is_rendered_with_four_menus(): void

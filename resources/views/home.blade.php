@@ -52,7 +52,11 @@
                 <{{ $canCheckIn ? 'a' : 'div' }} @if ($canCheckIn) href="{{ route('absen.lokasi', 'check_in') }}" @endif
                     class="card block p-4 transition {{ $canCheckIn ? 'ring-2 ring-indigo-500 hover:shadow-md active:scale-[0.98]' : '' }}">
                     <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Absen masuk hari ini</p>
-                    <p class="mt-1 font-mono text-2xl font-bold tabular-nums {{ $todayAtt?->check_in_at ? 'text-emerald-600' : 'text-slate-300' }}">{{ $todayAtt?->check_in_at?->format('H:i') ?? '--:--' }}</p>
+                    @if ($todayAtt?->check_in_at)
+                        <p class="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-600">{{ $todayAtt->check_in_at->format('H:i') }}</p>
+                    @elseif (! $canCheckIn)
+                        <p class="mt-1 text-sm text-slate-400">Belum absen</p>
+                    @endif
                     @if ($canCheckIn)
                         <span class="mt-3 inline-flex rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm">Work On</span>
                     @endif
@@ -60,7 +64,11 @@
                 <{{ $canCheckOut ? 'a' : 'div' }} @if ($canCheckOut) href="{{ route('absen.lokasi', 'check_out') }}" @endif
                     class="card block p-4 transition {{ $canCheckOut ? 'ring-2 ring-indigo-500 hover:shadow-md active:scale-[0.98]' : '' }}">
                     <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Absen pulang hari ini</p>
-                    <p class="mt-1 font-mono text-2xl font-bold tabular-nums {{ $todayAtt?->check_out_at ? 'text-indigo-600' : 'text-slate-300' }}">{{ $todayAtt?->check_out_at?->format('H:i') ?? '--:--' }}</p>
+                    @if ($todayAtt?->check_out_at)
+                        <p class="mt-1 font-mono text-2xl font-bold tabular-nums text-indigo-600">{{ $todayAtt->check_out_at->format('H:i') }}</p>
+                    @elseif (! $canCheckOut)
+                        <p class="mt-1 text-sm text-slate-400">Belum absen</p>
+                    @endif
                     @if ($canCheckOut)
                         <span class="mt-3 inline-flex rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm">Work Off</span>
                     @endif
@@ -83,11 +91,9 @@
                 @foreach ($announcements as $announcement)
                     <article class="card p-4">
                         <p class="font-semibold text-slate-900">{{ $announcement->title }}</p>
-                        <p class="mt-1 whitespace-pre-line text-sm text-slate-600">{{ $announcement->body }}</p>
-                        @if ($announcement->attachment_path)
-                            <a href="{{ asset('storage/'.$announcement->attachment_path) }}" target="_blank" class="link mt-2 inline-block text-sm">Lihat lampiran</a>
-                        @endif
+                        <p class="mt-1 whitespace-pre-line text-sm text-slate-600">{{ \Illuminate\Support\Str::limit($announcement->body, 120) }}</p>
                         <p class="mt-2 text-xs text-slate-400">{{ $announcement->publish_at?->translatedFormat('d M Y') }}</p>
+                        <a href="{{ route('pengumuman.show', $announcement) }}" class="link mt-2 inline-block text-sm">Baca selengkapnya</a>
                     </article>
                 @endforeach
             </div>

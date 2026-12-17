@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Employee;
+use App\Models\ProfileChangeRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
 
@@ -19,13 +20,19 @@ class ProfileController extends Controller
         return view('profile.edit', $this->context($request));
     }
 
-    /** Halaman Edit profil: data akun dan form nama serta email. */
-    public function account(Request $request): View
+    /** Data pribadi karyawan (read-only): identitas, kontak, rekening, dan BPJS. */
+    public function personal(Request $request): View
     {
-        return view('profile.account', $this->context($request));
+        return view('profile.personal', $this->context($request));
     }
 
-    /** Halaman Data karyawan (read-only, dari database). */
+    /** Identitas & rekening (read-only): NIK, NPWP, rekening, dan BPJS. */
+    public function identity(Request $request): View
+    {
+        return view('profile.identity', $this->context($request));
+    }
+
+    /** Data karyawan (read-only, dari database): perusahaan, divisi, dan jadwal. */
     public function employee(Request $request): View
     {
         return view('profile.employee', $this->context($request));
@@ -35,20 +42,6 @@ class ProfileController extends Controller
     public function security(Request $request): View
     {
         return view('profile.security', $this->context($request));
-    }
-
-    /** Update profil (nama dan email). */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
-    {
-        $request->user()->fill($request->validated());
-
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
-        }
-
-        $request->user()->save();
-
-        return Redirect::route('profile.account')->with('status', 'profile-updated');
     }
 
     /** Hapus akun. */
@@ -68,6 +61,21 @@ class ProfileController extends Controller
         $request->session()->regenerateToken();
 
         return Redirect::to('/');
+    }
+
+    /** Kirim link reset password ke email akun yang sedang login. */
+    public function sendPasswordReset(Request $request): RedirectResponse
+    {
+        $email = $request->user()->email;
+        if (! $email) {
+            return back()->with('error', 'Akun ini belum punya email. Hubungi HR untuk mengisi email Anda.');
+        }
+
+        $status = Password::sendResetLink(['email' => $email]);
+
+        return $status === Password::RESET_LINK_SENT
+            ? back()->with('status', 'Link reset password sudah dikirim ke email akun Anda.')
+            : back()->with('error', __($status));
     }
 
     /** Data yang dipakai semua halaman profil. */
@@ -95,41 +103,67 @@ class ProfileController extends Controller
 
         $roleText = $u->roles->map(fn ($r) => $roleLabels[$r->name] ?? $r->name)->implode(', ') ?: 'Karyawan';
 
-        $accountRows = [
-            ['Nama akun', $u->name],
-            ['Email login', $u->email ?? '-'],
-            ['Peran', $roleText],
-            ['Cabang admin', $u->branch?->name ?? '-'],
-            ['Terdaftar sejak', $u->created_at?->translatedFormat('d F Y') ?? '-'],
-        ];
-
+        $personalRows = [];
+        $identityRows = [];
         $employeeRows = [];
         if ($e) {
             $e->load(['company.holding', 'division', 'branch', 'workSchedule.days', 'position']);
+
+            // Data diri: nama, kelahiran, kontak, dan alamat (hanya pemilik akun yang melihat)
+            $personalRows = [
+                ['Nama lengkap', $e->name],
+                ['Jenis kelamin', $e->gender ?? '-'],
+                ['Tanggal lahir', $e->birth_date?->translatedFormat('d F Y') ?? '-'],
+                ['Tempat lahir', $e->place_of_birth ?? '-'],
+                ['Agama', $e->religion ?? '-'],
+                ['Email kontak', $e->email ?? '-'],
+                ['Telepon', $e->phone ?? '-'],
+                ['Telepon tambahan', $e->additional_phone ?? '-'],
+                ['Alamat KTP', $e->citizen_address ?? '-'],
+                ['Alamat domisili', $e->residential_address ?? '-'],
+                ['Kode pos', $e->postal_code ?? '-'],
+            ];
+
+            // Identitas & rekening: NIK, NPWP, rekening bank, dan BPJS
+            $identityRows = [
+                ['NIK', $e->nik ?? '-'],
+                ['NPWP', $e->npwp ?? '-'],
+                ['Nama bank', $e->bank_name ?? '-'],
+                ['Nomor rekening', $e->bank_account ?? '-'],
+                ['Pemilik rekening', $e->bank_account_holder ?? '-'],
+                ['No. BPJS Ketenagakerjaan', $e->bpjs_ketenagakerjaan ?? '-'],
+                ['Tanggal BPJS Ketenagakerjaan', $e->bpjs_ketenagakerjaan_date?->translatedFormat('d F Y') ?? '-'],
+                ['No. BPJS Kesehatan', $e->bpjs_kesehatan ?? '-'],
+                ['Tanggal BPJS Kesehatan', $e->bpjs_kesehatan_date?->translatedFormat('d F Y') ?? '-'],
+            ];
+
             $employeeRows = [
                 ['ID karyawan', $e->employee_code],
-                ['Nama lengkap', $e->name],
                 ['Status', $statusLabels[$e->status] ?? $e->status],
                 ['Perusahaan', $e->company?->nama ?? '-'],
                 ['Holding', $e->company?->holding?->name ?? '-'],
                 ['Divisi', $e->division?->name ?? '-'],
                 ['Jabatan', $e->position?->name ?? '-'],
-                ['Email kontak', $e->email ?? '-'],
-                ['Telepon', $e->phone ?? '-'],
                 ['Tanggal masuk', $e->join_date?->translatedFormat('d F Y') ?? '-'],
-                ['Cabang absen', ($e->allowedBranches()->pluck('name')->implode(', ')) ?: 'Belum ada cabang absen. Hubungi HR.'],
-                ['Lokasi absen', $e->bebas_lokasi ? 'Bebas lokasi (mobile)' : 'Harus dalam radius cabang'],
-                ['Template jam kerja', $e->workSchedule ? $e->workSchedule->name.' · '.$e->workSchedule->summary() : 'Belum diatur'],
             ];
+            array_push($employeeRows,
+                ['Cabang absen', ($e->allowedBranches()->pluck('name')->implode(', ')) ?: 'Belum ada cabang absen. Hubungi HR.'],
+                ['Template jam kerja', $e->workSchedule ? $e->workSchedule->name.' · '.$e->workSchedule->summary() : 'Belum diatur'],
+            );
         }
 
         return [
             'user' => $u,
             'employee' => $e,
+            'pendingPersonal' => $e ? ProfileChangeRequest::where('employee_id', $e->id)->where('section', ProfileChangeRequest::SECTION_PERSONAL)->pending()->first() : null,
+            'pendingIdentity' => $e ? ProfileChangeRequest::where('employee_id', $e->id)->where('section', ProfileChangeRequest::SECTION_IDENTITY)->pending()->first() : null,
+            'pendingEmployee' => $e ? ProfileChangeRequest::where('employee_id', $e->id)->where('section', ProfileChangeRequest::SECTION_EMPLOYEE)->pending()->first() : null,
             'roleLabel' => $roleText,
             'initials' => $initials,
-            'accountRows' => $accountRows,
+            'personalRows' => $personalRows,
+            'identityRows' => $identityRows,
             'employeeRows' => $employeeRows,
         ];
     }
+
 }

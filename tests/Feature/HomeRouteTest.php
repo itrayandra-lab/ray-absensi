@@ -26,24 +26,6 @@ class HomeRouteTest extends TestCase
         ]);
     }
 
-    public function test_every_user_lands_on_home_after_login(): void
-    {
-        $user = User::factory()->create(['role' => User::ROLE_EMPLOYEE, 'email' => null]);
-        $this->enrolledEmployee($user);
-        $this->post('/login', ['login' => 'K001', 'password' => 'password'])
-            ->assertRedirect(route('home', absolute: false));
-
-    }
-
-    public function test_admin_lands_on_home_after_login(): void
-    {
-        User::factory()->create(['role' => User::ROLE_SUPER_ADMIN, 'email' => 'admin@humora.test']);
-
-        // Sesi baru (tanpa sesi karyawan sebelumnya)
-        $this->post('/login', ['login' => 'admin@humora.test', 'password' => 'password'])
-            ->assertRedirect(route('home', absolute: false));
-    }
-
     public function test_home_is_shown_to_employee_and_admin(): void
     {
         $employee = User::factory()->create(['role' => User::ROLE_EMPLOYEE]);

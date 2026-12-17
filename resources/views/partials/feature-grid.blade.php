@@ -1,22 +1,23 @@
 {{-- Grid aplikasi 4x2 karyawan. Slot ke-8 membuka daftar lengkap (fitur + menu admin). Variabel: $groups --}}
 @php
     $features = [
-        ['riwayat.index', 'faceid', 'Absensi', 'bg-sky-50 text-sky-600'],
         ['riwayat.index', 'history', 'Riwayat Absensi', 'bg-sky-50 text-sky-600'],
-        ['pengajuan.index', 'pencil-square', 'Pengajuan Absen', 'bg-sky-50 text-sky-600', ['jenis' => 'koreksi']],
-        ['pengajuan.index', 'calendar-minus', 'Izin & Cuti', 'bg-indigo-50 text-indigo-600', ['jenis' => 'cuti']],
-        ['pengajuan.index', 'stopwatch', 'Lembur', 'bg-violet-50 text-violet-600', ['jenis' => 'lembur']],
-        ['pengajuan.index', 'briefcase', 'Dinas', 'bg-indigo-50 text-indigo-600', ['jenis' => 'dinas']],
+        ['kalender.index', 'calendar', 'Kalender', 'bg-teal-50 text-teal-600', [], 'kalender.view'],
+        ['pengajuan.index', 'inbox', 'Pengajuan', 'bg-amber-50 text-amber-600'],
+        // Link eksternal (URL), hanya untuk user yang punya izin rayacademy.view
+        [\App\Support\AppMenu::RAYACADEMY_URL, 'brand/icon-rayacademy.png', 'RayAcademy', 'bg-emerald-50 text-emerald-600', [], 'rayacademy.view'],
+        [\App\Support\AppMenu::ERP_URL, 'brand/favicon-lunaray.png', 'ERP', 'bg-indigo-50 text-indigo-600', [], 'erp.view'],
     ];
+    $features = array_values(array_filter($features, fn ($f) => ! isset($f[5]) || auth()->user()->can($f[5])));
 @endphp
 <section x-data="{ semua: false }" class="space-y-3">
     <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Aplikasi</h2>
     <div class="grid grid-cols-4 gap-x-2 gap-y-5 sm:max-w-xl">
         @foreach ($features as $f)
             @php [$route, $icon, $label, $tone] = $f; $params = $f[4] ?? []; @endphp
-            <a href="{{ route($route, $params) }}" class="group flex flex-col items-center gap-2 text-center">
+            <a href="{{ str_starts_with($route, 'http') ? $route : route($route, $params) }}" class="group flex flex-col items-center gap-2 text-center">
                 <span class="grid h-14 w-14 place-items-center rounded-2xl transition group-active:scale-95 group-hover:shadow-md {{ $tone }}">
-                    <x-icon :name="$icon" class="h-7 w-7" />
+                    @if (str_ends_with($icon, '.png'))<img src="{{ asset($icon) }}" alt="" class="h-7 w-7 rounded-md object-contain">@else<x-icon :name="$icon" class="h-7 w-7" />@endif
                 </span>
                 <span class="text-xs font-semibold leading-tight text-slate-700">{{ $label }}</span>
             </a>
@@ -43,9 +44,9 @@
             <div class="grid grid-cols-4 gap-x-2 gap-y-5 sm:grid-cols-6">
                 @foreach ($features as $f)
                     @php [$route, $icon, $label, $tone] = $f; $params = $f[4] ?? []; @endphp
-                    <a href="{{ route($route, $params) }}" class="group flex flex-col items-center gap-2 text-center">
+                    <a href="{{ str_starts_with($route, 'http') ? $route : route($route, $params) }}" class="group flex flex-col items-center gap-2 text-center">
                         <span class="grid h-14 w-14 place-items-center rounded-2xl transition group-hover:shadow-md {{ $tone }}">
-                            <x-icon :name="$icon" class="h-7 w-7" />
+                            @if (str_ends_with($icon, '.png'))<img src="{{ asset($icon) }}" alt="" class="h-7 w-7 rounded-md object-contain">@else<x-icon :name="$icon" class="h-7 w-7" />@endif
                         </span>
                         <span class="text-xs font-semibold leading-tight text-slate-700">{{ $label }}</span>
                     </a>

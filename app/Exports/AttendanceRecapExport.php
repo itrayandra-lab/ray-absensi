@@ -14,7 +14,7 @@ class AttendanceRecapExport implements FromArray, WithHeadings, WithTitle
 
     public function headings(): array
     {
-        return ['ID karyawan', 'Nama', 'Perusahaan', 'Cabang', 'Divisi', 'Jabatan', 'Jam Kerja', 'Hari Kerja', 'Hadir', 'Tepat Waktu', 'Terlambat', 'Dinas', 'Izin & Cuti', 'Alpa', 'Lembur (jam)', 'Di Luar Radius', 'Lupa Work Off', 'Menunggu Persetujuan'];
+        return ['ID karyawan', 'Nama', 'Perusahaan', 'Cabang', 'Divisi', 'Jabatan', 'Jam Kerja', 'Hari Kerja', 'Hadir', 'Tepat Waktu', 'Terlambat', 'Dinas', 'Izin & Cuti', 'Tidak Hadir', 'Lembur (jam)', 'Di Luar Radius', 'Lupa Work Off', 'Menunggu Persetujuan'];
     }
 
     public function array(): array

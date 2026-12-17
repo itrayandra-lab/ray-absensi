@@ -29,7 +29,7 @@ class LocalizationTest extends TestCase
         $this->assertSame('Resign', __('humora.status.employee.Resigned'));
         $this->assertSame('Diberhentikan', __('humora.status.employee.Terminated'));
         $this->assertSame('Menunggu persetujuan', __('humora.status.approval.pending'));
-        $this->assertSame('Alpa', __('humora.status.attendance.absent'));
+        $this->assertSame('Tidak Hadir', __('humora.status.attendance.absent'));
     }
 
     public function test_login_page_uses_humora_copy(): void
@@ -37,15 +37,8 @@ class LocalizationTest extends TestCase
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('Selamat datang!')
-            ->assertSee('Login untuk mengakses akun Humora Anda.')
+            ->assertSee('Masuk dengan akun SSO Raycorp Anda untuk mengakses Humora.')
             ->assertSee('Butuh bantuan? Hubungi HR atau Admin.');
     }
 
-    public function test_wrong_login_shows_indonesian_error(): void
-    {
-        User::create(['name' => 'X', 'email' => 'x@t.id', 'password' => 'password', 'role' => User::ROLE_EMPLOYEE]);
-
-        $this->post(route('login'), ['login' => 'x@t.id', 'password' => 'salah'])
-            ->assertSessionHasErrors(['login' => 'ID karyawan, email, atau password tidak sesuai.']);
-    }
 }

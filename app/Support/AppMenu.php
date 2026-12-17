@@ -10,6 +10,9 @@ use App\Models\User;
  */
 class AppMenu
 {
+    public const RAYACADEMY_URL = 'https://rayacademy.id/auth/sso/callback';
+    public const ERP_URL = 'https://erp.lunaray.id/portal/auth/sso/redirect';
+
     /**
      * @return array<string, list<array{route: string, icon: string, color: string, title: string, desc: string}>>
      */
@@ -18,17 +21,26 @@ class AppMenu
         $groups = [];
 
         if ($user->employee) {
-            $groups['Karyawan'] = array_values(array_filter([
-                self::item('absen.show', 'clock', 'indigo', 'Absensi', 'Work On / Work Off dengan GPS dan selfie'),
-                self::item('riwayat.index', 'calendar', 'emerald', 'Riwayat Absensi', 'Rekap absen per bulan'),
-                self::item('pengajuan.index', 'clipboard', 'amber', 'Pengajuan Saya', 'Pengajuan absen, dinas luar kota, izin, cuti, atau sakit'),
-            ]));
+            $groups['Karyawan'] = array_merge(
+                [
+                    self::item('absen.show', 'clock', 'indigo', 'Absensi', 'Work On / Work Off dengan GPS dan selfie'),
+                    self::item('riwayat.index', 'calendar', 'emerald', 'Riwayat Absensi', 'Rekap absen per periode'),
+                ],
+                // Link eksternal: kolom "route" berisi URL lengkap (lihat menu-grid)
+                self::allowed($user, [
+                    ['kalender.index', 'kalender.view', 'calendar', 'teal', 'Kalender', 'Kehadiran per hari dalam satu bulan'],
+                    [self::RAYACADEMY_URL, 'rayacademy.view', 'brand/icon-rayacademy.png', 'emerald', 'RayAcademy', 'Buka RayAcademy'],
+                    [self::ERP_URL, 'erp.view', 'brand/favicon-lunaray.png', 'indigo', 'ERP', 'Buka ERP Lunaray'],
+                ]),
+                [self::item('pengajuan.index', 'clipboard', 'amber', 'Pengajuan Saya', 'Pengajuan absen, dinas luar kota, izin, cuti, atau sakit')],
+            );
         }
 
         if ($user->isAdmin()) {
             $groups['Absensi'] = self::allowed($user, [
                 ['admin.pengajuan.index', 'submissions.review|overtime.review', 'clipboard', 'amber', 'Persetujuan Pengajuan', 'Pengajuan absen, dinas, izin/cuti/sakit, dan lembur'],
                 ['admin.attendances.index', 'attendance.review', 'clipboard', 'amber', 'Persetujuan Absensi', 'Persetujuan absen yang perlu dicek dan lupa Work Off'],
+                ['admin.spl.index', 'spl.view', 'clipboard', 'emerald', 'Surat Perintah Lembur', 'SPL lembur yang sudah terbit, siap dicetak'],
                 ['admin.logs.index', 'attendance.logs.view', 'clock', 'indigo', 'Log Absensi', 'Catatan absen semua karyawan, jam masuk dan pulang'],
                 ['admin.locks.index', 'attendance.lock', 'lock', 'rose', 'Kunci Absensi', 'Kunci data sebelum cut-off payroll'],
                 ['admin.reports.index', 'reports.view', 'chart', 'emerald', 'Rekap Bulanan', 'Rekap per karyawan dan export Excel'],
@@ -36,6 +48,7 @@ class AppMenu
 
             $groups['Data & Pengaturan'] = self::allowed($user, [
                 ['admin.employees.index', 'employees.manage', 'users', 'sky', 'Karyawan', 'Data karyawan, cabang absen, dan jam kerja'],
+                ['admin.profile-changes.index', 'profil.approve', 'user', 'amber', 'Perubahan Data Profil', 'Setujui perubahan data pribadi dan karyawan yang diajukan user'],
                 ['admin.companies.index', 'master.manage', 'building', 'violet', 'Perusahaan', 'Daftar perusahaan'],
                 ['admin.divisions.index', 'master.manage', 'users', 'sky', 'Divisi', 'Contoh: Produksi, Marketing, Keuangan'],
                 ['admin.holidays.index', 'holidays.manage', 'calendar', 'teal', 'Hari Libur', 'Libur nasional dan libur khusus cabang'],
@@ -44,6 +57,7 @@ class AppMenu
                 ['admin.location-events.index', 'attendance.location_events', 'pin', 'rose', 'Event', 'Semua karyawan boleh absen di satu cabang pada tanggal tertentu'],
                 ['admin.positions.index', 'master.manage', 'briefcase', 'rose', 'Jabatan', 'Contoh: Staf, Supervisor, Manajer'],
                 ['admin.work-schedules.index', 'master.manage', 'calendar', 'teal', 'Pengaturan Jam Kerja', 'Contoh: Pabrik Sen–Jum 08–17'],
+                ['admin.settings.cutoff.index', 'settings.cutoff', 'calendar', 'rose', 'Cut-off Payroll', 'Tanggal batas periode absensi dan kunci'],
             ]);
 
             $groups['Akses'] = self::allowed($user, [

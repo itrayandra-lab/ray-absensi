@@ -43,7 +43,7 @@ return [
             'on_time' => 'Tepat waktu',
             'late' => 'Terlambat',
             'early_departure' => 'Pulang lebih awal',
-            'absent' => 'Alpa',
+            'absent' => 'Tidak Hadir',
             'leave' => 'Cuti',
             'permission' => 'Izin',
             'sick' => 'Sakit',

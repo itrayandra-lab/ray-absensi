@@ -29,6 +29,9 @@
             @canany(['submissions.review', 'overtime.review'])
                 <x-nav-item :href="route('admin.pengajuan.index')" icon="inbox" :active="request()->routeIs('admin.pengajuan.*')" :badge="$pendingSubmissions ?? 0">Persetujuan</x-nav-item>
             @endcan
+            @can('spl.view')
+                <x-nav-item :href="route('admin.spl.index')" icon="clipboard" :active="request()->routeIs('admin.spl.*')">Surat Perintah Lembur</x-nav-item>
+            @endcan
             @can('attendance.logs.view')
                 <x-nav-item :href="route('admin.logs.index')" icon="clock" :active="request()->routeIs('admin.logs.*')">Log Absensi</x-nav-item>
             @endcan
@@ -52,9 +55,12 @@
                 <x-nav-item :href="route('admin.location-events.index')" icon="pin" :active="request()->routeIs('admin.location-events.*')">Event</x-nav-item>
             @endcan
 
-            @canany(['branches.manage', 'master.manage', 'holidays.manage'])
+            @canany(['branches.manage', 'master.manage', 'holidays.manage', 'settings.cutoff'])
                 <div class="nav-section">Pengaturan</div>
             @endcanany
+            @can('settings.cutoff')
+                <x-nav-item :href="route('admin.settings.cutoff.index')" icon="calendar" :active="request()->routeIs('admin.settings.cutoff.*')">Cut-off Payroll</x-nav-item>
+            @endcan
             @can('branches.manage')
                 <x-nav-item :href="route('admin.branches.index')" icon="pin" :active="request()->routeIs('admin.branches.*')">Cabang &amp; Radius</x-nav-item>
             @endcan

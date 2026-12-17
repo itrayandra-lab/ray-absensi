@@ -27,26 +27,20 @@ if (list && import.meta.env.VITE_REVERB_APP_KEY) {
         title.className = 'font-semibold text-slate-900';
         title.textContent = item.title;
 
-        const body = document.createElement('p');
-        body.className = 'mt-1 whitespace-pre-line text-sm text-slate-600';
-        body.textContent = item.body;
+        const excerpt = document.createElement('p');
+        excerpt.className = 'mt-1 whitespace-pre-line text-sm text-slate-600';
+        excerpt.textContent = item.excerpt;
 
         const date = document.createElement('p');
         date.className = 'mt-2 text-xs text-slate-400';
         date.textContent = item.published_at ?? '';
 
-        article.append(title, body);
+        const more = document.createElement('a');
+        more.href = item.url;
+        more.className = 'link mt-2 inline-block text-sm';
+        more.textContent = 'Baca selengkapnya';
 
-        if (item.attachment_url) {
-            const link = document.createElement('a');
-            link.href = item.attachment_url;
-            link.target = '_blank';
-            link.className = 'link mt-2 inline-block text-sm';
-            link.textContent = 'Lihat lampiran';
-            article.append(link);
-        }
-
-        article.append(date);
+        article.append(title, excerpt, date, more);
 
         return article;
     }

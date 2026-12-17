@@ -19,13 +19,28 @@ class Employee extends Model
     public const STATUS_ACTIVE = 'Active';
 
     protected $fillable = [
-        'employee_code', 'name', 'company_id', 'division_id', 'email', 'phone', 'status', 'join_date',
+        'employee_code', 'name', 'company_id', 'division_id', 'email', 'phone', 'status', 'join_date', 'birth_date',
+        'gender', 'place_of_birth', 'religion', 'additional_phone', 'citizen_address', 'residential_address', 'postal_code', 'nik', 'npwp', 'bank_name', 'bank_account', 'bank_account_holder',
+        'bpjs_ketenagakerjaan', 'bpjs_ketenagakerjaan_date', 'bpjs_kesehatan', 'bpjs_kesehatan_date', 'contract_end_date',
         'user_id', 'branch_id', 'work_schedule_id', 'position_id', 'bebas_lokasi',
     ];
 
     protected function casts(): array
     {
-        return ['join_date' => 'date', 'bebas_lokasi' => 'boolean'];
+        return [
+            'join_date' => 'date',
+            'birth_date' => 'date',
+            'bpjs_ketenagakerjaan_date' => 'date',
+            'bpjs_kesehatan_date' => 'date',
+            'contract_end_date' => 'date',
+            // Data sensitif disimpan terenkripsi
+            'nik' => 'encrypted',
+            'npwp' => 'encrypted',
+            'bank_account' => 'encrypted',
+            'bpjs_ketenagakerjaan' => 'encrypted',
+            'bpjs_kesehatan' => 'encrypted',
+            'bebas_lokasi' => 'boolean',
+        ];
     }
 
     public function company(): BelongsTo

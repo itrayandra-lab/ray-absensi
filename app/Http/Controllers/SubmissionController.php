@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Attendance;
 use App\Models\AttendanceCorrection;
 use App\Models\BusinessTrip;
 use App\Models\LeaveRequest;
@@ -39,6 +40,22 @@ class SubmissionController extends Controller
             'leaves' => LeaveRequest::where('employee_id', $employee->id)->latest('start_date')->limit(20)->get(),
             'minDate' => now()->subMonths(config('attendance.submission_back_months'))->toDateString(),
             'leaveTypes' => LeaveRequest::TYPES,
+        ]);
+    }
+
+    public function showCorrection(Request $request, AttendanceCorrection $correction): View
+    {
+        $employee = $this->employeeOrFail($request);
+        // 404 juga untuk pengajuan milik orang lain, supaya id tidak bisa ditebak
+        abort_unless($correction->employee_id === $employee->id, 404);
+
+        $recorded = Attendance::where('employee_id', $employee->id)
+            ->whereDate('work_date', $correction->work_date->toDateString())
+            ->first();
+
+        return view('pengajuan.koreksi-show', [
+            'correction' => $correction,
+            'recorded' => $recorded,
         ]);
     }
 

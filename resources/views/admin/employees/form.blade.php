@@ -25,6 +25,58 @@
                             <input name="name" value="{{ old('name', $employee->name) }}" required class="input">
                         </div>
                         <div>
+                            <label class="label">Jenis kelamin</label>
+                            <select name="gender" class="input">
+                                <option value="">— belum diisi —</option>
+                                @foreach (['Laki-Laki', 'Perempuan'] as $gender)
+                                    <option value="{{ $gender }}" @selected(old('gender', $employee->gender) === $gender)>{{ $gender }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="label">Tanggal lahir</label>
+                            <input type="date" name="birth_date" value="{{ old('birth_date', $employee->birth_date?->format('Y-m-d')) }}" class="input">
+                        </div>
+                        <div>
+                            <label class="label">Tempat lahir</label>
+                            <input type="text" name="place_of_birth" value="{{ old('place_of_birth', $employee->place_of_birth) }}" class="input">
+                        </div>
+                        <div>
+                            <label class="label">Agama</label>
+                            <input type="text" name="religion" value="{{ old('religion', $employee->religion) }}" class="input">
+                        </div>
+                        <div>
+                            <label class="label">Telepon tambahan</label>
+                            <input type="text" name="additional_phone" value="{{ old('additional_phone', $employee->additional_phone) }}" class="input">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="label">Alamat KTP</label>
+                            <textarea name="citizen_address" rows="2" class="input">{{ old('citizen_address', $employee->citizen_address) }}</textarea>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="label">Alamat domisili</label>
+                            <textarea name="residential_address" rows="2" class="input">{{ old('residential_address', $employee->residential_address) }}</textarea>
+                        </div>
+                        <div>
+                            <label class="label">Kode pos</label>
+                            <input type="text" name="postal_code" value="{{ old('postal_code', $employee->postal_code) }}" class="input">
+                        </div>
+                        <div>
+                            <label class="label">Email kontak</label>
+                            <input type="email" name="email" value="{{ old('email', $employee->email) }}" class="input">
+                        </div>
+                        <div>
+                            <label class="label">Telepon</label>
+                            <input name="phone" value="{{ old('phone', $employee->phone) }}" class="input">
+                        </div>
+                    </div>
+                </section>
+
+                {{-- Kepegawaian --}}
+                <section class="space-y-4 border-t border-slate-100 pt-6">
+                    <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Kepegawaian</h3>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
                             <label class="label">Perusahaan</label>
                             <select name="company_id" required class="input">
                                 <option value="">— pilih —</option>
@@ -43,12 +95,13 @@
                             </select>
                         </div>
                         <div>
-                            <label class="label">Email kontak</label>
-                            <input type="email" name="email" value="{{ old('email', $employee->email) }}" class="input">
-                        </div>
-                        <div>
-                            <label class="label">Telepon</label>
-                            <input name="phone" value="{{ old('phone', $employee->phone) }}" class="input">
+                            <label class="label">Jabatan</label>
+                            <select name="position_id" class="input">
+                                <option value="">— tidak ada —</option>
+                                @foreach ($positions as $position)
+                                    <option value="{{ $position->id }}" @selected(old('position_id', $employee->position_id) == $position->id)>{{ $position->name }}</option>
+                                @endforeach
+                            </select>
                         </div>
                         <div>
                             <label class="label">Status</label>
@@ -62,8 +115,64 @@
                             <label class="label">Tanggal masuk</label>
                             <input type="date" name="join_date" value="{{ old('join_date', $employee->join_date?->format('Y-m-d')) }}" class="input">
                         </div>
+                        @can('employees.contract')
+                            <div>
+                                <label class="label">Akhir kontrak</label>
+                                <p class="hint mb-1">Hanya terlihat oleh yang punya izin Akhir kontrak.</p>
+                                <input type="date" name="contract_end_date" value="{{ old('contract_end_date', $employee->contract_end_date?->format('Y-m-d')) }}" class="input">
+                            </div>
+                        @endcan
                     </div>
                 </section>
+
+                {{-- Data keuangan dan jaminan: hanya untuk yang punya izin data sensitif --}}
+                @can('employees.sensitive')
+                    <section class="space-y-4 border-t border-slate-100 pt-6">
+                        <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Data pajak dan rekening</h3>
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <label class="label">NIK (KTP)</label>
+                                <input name="nik" inputmode="numeric" value="{{ old('nik', $employee->nik) }}" class="input">
+                            </div>
+                            <div>
+                                <label class="label">NPWP</label>
+                                <input name="npwp" value="{{ old('npwp', $employee->npwp) }}" class="input">
+                            </div>
+                            <div>
+                                <label class="label">Nama bank</label>
+                                <input name="bank_name" value="{{ old('bank_name', $employee->bank_name) }}" class="input">
+                            </div>
+                            <div>
+                                <label class="label">Nomor rekening</label>
+                                <input name="bank_account" inputmode="numeric" value="{{ old('bank_account', $employee->bank_account) }}" class="input">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="label">Nama pemilik rekening</label>
+                                <input name="bank_account_holder" value="{{ old('bank_account_holder', $employee->bank_account_holder) }}" class="input">
+                            </div>
+                        </div>
+
+                        <h3 class="pt-2 text-sm font-semibold uppercase tracking-wider text-slate-400">BPJS</h3>
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <label class="label">No. BPJS Ketenagakerjaan</label>
+                                <input name="bpjs_ketenagakerjaan" value="{{ old('bpjs_ketenagakerjaan', $employee->bpjs_ketenagakerjaan) }}" class="input">
+                            </div>
+                            <div>
+                                <label class="label">Tanggal BPJS Ketenagakerjaan</label>
+                                <input type="date" name="bpjs_ketenagakerjaan_date" value="{{ old('bpjs_ketenagakerjaan_date', $employee->bpjs_ketenagakerjaan_date?->format('Y-m-d')) }}" class="input">
+                            </div>
+                            <div>
+                                <label class="label">No. BPJS Kesehatan</label>
+                                <input name="bpjs_kesehatan" value="{{ old('bpjs_kesehatan', $employee->bpjs_kesehatan) }}" class="input">
+                            </div>
+                            <div>
+                                <label class="label">Tanggal BPJS Kesehatan</label>
+                                <input type="date" name="bpjs_kesehatan_date" value="{{ old('bpjs_kesehatan_date', $employee->bpjs_kesehatan_date?->format('Y-m-d')) }}" class="input">
+                            </div>
+                        </div>
+                    </section>
+                @endcan
 
                 {{-- Pengaturan absensi --}}
                 <section class="space-y-4 border-t border-slate-100 pt-6">
@@ -106,27 +215,16 @@
                             <p class="text-sm text-amber-700">Belum ada cabang. Buat dulu di menu Cabang & Radius.</p>
                         @endif
                     </div>
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div>
-                            <label class="label">Jam kerja</label>
-                            <select name="work_schedule_id" class="input">
-                                <option value="">— belum diatur —</option>
-                                @foreach ($schedules as $schedule)
-                                    <option value="{{ $schedule->id }}" @selected(old('work_schedule_id', $employee->work_schedule_id) == $schedule->id)>
-                                        {{ $schedule->name }} ({{ $schedule->summary() }})
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div>
-                            <label class="label">Jabatan</label>
-                            <select name="position_id" class="input">
-                                <option value="">— tidak ada —</option>
-                                @foreach ($positions as $position)
-                                    <option value="{{ $position->id }}" @selected(old('position_id', $employee->position_id) == $position->id)>{{ $position->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
+                    <div>
+                        <label class="label">Jam kerja</label>
+                        <select name="work_schedule_id" class="input">
+                            <option value="">— belum diatur —</option>
+                            @foreach ($schedules as $schedule)
+                                <option value="{{ $schedule->id }}" @selected(old('work_schedule_id', $employee->work_schedule_id) == $schedule->id)>
+                                    {{ $schedule->name }} ({{ $schedule->summary() }})
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
                 </section>
 

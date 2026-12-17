@@ -36,11 +36,24 @@
                 </a>
             @endcan
 
-            <a href="{{ route('profile.account') }}" class="{{ $rowClass }}">
+            <a href="{{ route('profile.personal') }}" class="{{ $rowClass }}">
                 <span class="{{ $iconClass }} bg-indigo-50 text-indigo-600"><x-icon name="user" class="h-5 w-5" /></span>
                 <span class="min-w-0 flex-1">
-                    <span class="block font-semibold text-slate-900">Edit profil</span>
-                    <span class="block text-sm text-slate-500">Nama dan email akun</span>
+                    <span class="block font-semibold text-slate-900">Data Diri</span>
+                    <span class="block truncate text-sm text-slate-500">
+                        {{ $employee ? 'Nama, tanggal lahir, alamat, dan kontak' : 'Belum terhubung ke data karyawan' }}
+                    </span>
+                </span>
+                <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />
+            </a>
+
+            <a href="{{ route('profile.identity') }}" class="{{ $rowClass }}">
+                <span class="{{ $iconClass }} bg-rose-50 text-rose-600"><x-icon name="clipboard" class="h-5 w-5" /></span>
+                <span class="min-w-0 flex-1">
+                    <span class="block font-semibold text-slate-900">Identitas & Rekening</span>
+                    <span class="block truncate text-sm text-slate-500">
+                        {{ $employee ? 'NIK, NPWP, rekening bank, dan BPJS' : 'Belum terhubung ke data karyawan' }}
+                    </span>
                 </span>
                 <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />
             </a>
@@ -48,22 +61,35 @@
             <a href="{{ route('profile.employee') }}" class="{{ $rowClass }}">
                 <span class="{{ $iconClass }} bg-sky-50 text-sky-600"><x-icon name="briefcase" class="h-5 w-5" /></span>
                 <span class="min-w-0 flex-1">
-                    <span class="block font-semibold text-slate-900">Data karyawan</span>
+                    <span class="block font-semibold text-slate-900">Kepegawaian</span>
                     <span class="block truncate text-sm text-slate-500">
-                        {{ $employee ? 'ID karyawan, perusahaan, divisi, dan jadwal kerja' : 'Belum terhubung ke data karyawan' }}
+                        {{ $employee ? 'ID karyawan, perusahaan, divisi, jabatan, dan cabang absen' : 'Belum terhubung ke data karyawan' }}
                     </span>
                 </span>
                 <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />
             </a>
 
-            <a href="{{ route('profile.security') }}" class="{{ $rowClass }}">
-                <span class="{{ $iconClass }} bg-emerald-50 text-emerald-600"><x-icon name="lock" class="h-5 w-5" /></span>
-                <span class="min-w-0 flex-1">
-                    <span class="block font-semibold text-slate-900">Keamanan akun</span>
-                    <span class="block text-sm text-slate-500">Ganti password dan hapus akun</span>
-                </span>
-                <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />
-            </a>
+            @can('akun.setting')
+                <a href="{{ route('profile.security') }}" class="{{ $rowClass }}">
+                    <span class="{{ $iconClass }} bg-emerald-50 text-emerald-600"><x-icon name="lock" class="h-5 w-5" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block font-semibold text-slate-900">Setting Akun</span>
+                        <span class="block text-sm text-slate-500">Ganti password, lupa password, dan hapus akun</span>
+                    </span>
+                    <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />
+                </a>
+            @endcan
+
+            @can('kontak.view')
+                <a href="{{ route('kontak.index') }}" class="{{ $rowClass }}">
+                    <span class="{{ $iconClass }} bg-amber-50 text-amber-600"><x-icon name="user" class="h-5 w-5" /></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block font-semibold text-slate-900">Direktori Kontak</span>
+                        <span class="block text-sm text-slate-500">Nama, telepon, dan email karyawan</span>
+                    </span>
+                    <x-icon name="chevron" class="h-4 w-4 -rotate-90 text-slate-400" />
+                </a>
+            @endcan
         </section>
 
         {{-- Logout --}}

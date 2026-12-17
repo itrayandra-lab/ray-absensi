@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AppSetting;
+use App\Models\Attendance;
+use App\Models\AttendanceLock;
+use App\Models\BusinessTrip;
+use App\Models\Employee;
+use App\Models\Holiday;
+use App\Models\LeaveRequest;
+use App\Models\OvertimeRequest;
+use Illuminate\Support\Carbon;
+
+/**
+ * Rincian absensi per hari satu karyawan dalam satu periode.
+ *
+ * Aturan payroll:
+ * - Kehadiran (status utama per hari) dan ketepatan (tepat waktu/terlambat) dipisah.
+ * - Hari kerja dengan absen dihitung 1 kali harian.
+ * - Hari libur atau di luar jadwal dengan absen dihitung 2 kali harian jika durasi kerja minimal 7 jam, selain itu 1 kali.
+ * - Istirahat tidak dipotong. Datang lebih awal tidak dihitung lembur.
+ * - Jam lembur hanya dari pengajuan lembur yang disetujui (jam selesai dikurangi jam mulai), bukan dari absen.
+ */
+class AttendanceDetailService
+{
+    /** Durasi minimal (jam) di hari libur agar dihitung 2 kali harian. */
+    private const DOUBLE_PAY_MIN_HOURS = 7;
+
+    /** Periode payroll untuk label bulan: cut-off 25 berarti 26 bulan lalu sampai 25 bulan label. */
+    public static function period(Carbon $label): array
+    {
+        $cutoff = AppSetting::cutoffDay();
+
+        return [
+            $label->copy()->subMonthNoOverflow()->startOfMonth()->addDays($cutoff),
+            $label->copy()->startOfMonth()->addDays($cutoff - 1),
+        ];
+    }
+
+    /** Label bulan periode untuk sebuah tanggal: tanggal setelah cut-off masuk bulan berikutnya. */
+    public static function periodLabel(Carbon $date): Carbon
+    {
+        $cutoff = AppSetting::cutoffDay();
+
+        return ($date->day > $cutoff ? $date->copy()->addMonthNoOverflow() : $date->copy())->startOfMonth();
+    }
+
+    /**
+     * @return array{days: list<array<string, mixed>>, summary: array<string, int|float>}
+     */
+    public function build(Employee $employee, Carbon $start, string $filter, ?Carbon $end = null): array
+    {
+        $end ??= $start->copy()->endOfMonth();
+        $today = now()->startOfDay();
+        $last = $end->lt($today) ? $end : $today;
+
+        $records = Attendance::where('employee_id', $employee->id)
+            ->whereDate('work_date', '>=', $start->toDateString())
+            ->whereDate('work_date', '<=', $end->toDateString())
+            ->get()
+            ->keyBy(fn ($a) => $a->work_date->toDateString());
+
+        $holidays = Holiday::whereDate('date', '>=', $start->toDateString())
+            ->whereDate('date', '<=', $end->toDateString())
+            ->forBranch($employee->homeBranch()?->id)
+            ->get()
+            ->keyBy(fn ($h) => $h->date->toDateString());
+
+        $trips = BusinessTrip::where('employee_id', $employee->id)->where('status', 'approved')
+            ->whereDate('start_date', '<=', $end->toDateString())
+            ->whereDate('end_date', '>=', $start->toDateString())->get();
+
+        $leaves = LeaveRequest::where('employee_id', $employee->id)->where('status', 'approved')
+            ->whereDate('start_date', '<=', $end->toDateString())
+            ->whereDate('end_date', '>=', $start->toDateString())->get();
+
+        // Lembur yang disetujui, dikelompokkan per tanggal
+        $overtimes = OvertimeRequest::where('employee_id', $employee->id)->where('status', 'approved')
+            ->whereDate('work_date', '>=', $start->toDateString())
+            ->whereDate('work_date', '<=', $end->toDateString())
+            ->get()
+            ->groupBy(fn ($o) => $o->work_date->toDateString());
+
+        $schedule = $employee->workSchedule;
+        $days = [];
+        $summary = [
+            'hadir' => 0, 'hadir_kerja' => 0, 'hadir_libur' => 0, 'terlambat' => 0, 'tepat' => 0, 'dinas' => 0, 'izin' => 0, 'tanpa' => 0,
+            'libur' => 0, 'tidak_masuk' => 0, 'tidak_pulang' => 0,
+            'payroll' => 0, 'lembur_jam' => 0.0,
+        ];
+
+        $submissionMin = now()->subMonths(config('attendance.submission_back_months'))->startOfDay();
+
+        // Terbaru di atas
+        for ($d = $last->copy(); $d->gte($start); $d->subDay()) {
+            $key = $d->toDateString();
+            $record = $records->get($key);
+            $holiday = $holidays->get($key);
+            $rule = $schedule?->dayRule($d->dayOfWeekIso);
+            $trip = $trips->first(fn ($t) => $t->coversDate($d));
+            $leave = $leaves->first(fn ($l) => $l->coversDate($d));
+            $hasPunch = (bool) ($record?->check_in_at || $record?->check_out_at);
+            $offDay = (bool) $holiday || ! $rule;
+            $isDinas = $hasPunch && $record->status === Attendance::STATUS_DINAS;
+
+            [$kehadiran, $tone] = match (true) {
+                $isDinas => ['Dinas', 'sky'],
+                $hasPunch && $offDay => ['Hadir · libur', 'indigo'],
+                $hasPunch => ['Hadir', 'emerald'],
+                (bool) $holiday => ['Libur · '.$holiday->name, 'slate'],
+                (bool) $trip => ['Dinas', 'sky'],
+                (bool) $leave => [LeaveRequest::TYPES[$leave->type] ?? 'Izin', 'violet'],
+                ! $rule => ['Libur', 'slate'],
+                $d->isSameDay($today) => ['Belum absen', 'amber'],
+                default => ['Tidak Hadir', 'rose'],
+            };
+
+            // Ketepatan hanya untuk hari hadir (bukan dinas, bukan hari libur)
+            $ketepatan = $hasPunch && ! $isDinas
+                ? ($record->status === Attendance::STATUS_LATE ? 'Terlambat' : 'Tepat waktu')
+                : null;
+
+            $duration = ($record?->check_in_at && $record?->check_out_at)
+                ? round($record->check_in_at->diffInMinutes($record->check_out_at) / 60, 2)
+                : null;
+
+            // Payroll: hari kerja 1 kali; hari libur 2 kali jika durasi minimal 7 jam, selain itu 1 kali
+            $payroll = match (true) {
+                ! $hasPunch => 0,
+                $offDay && $duration !== null && $duration >= self::DOUBLE_PAY_MIN_HOURS => 2,
+                default => 1,
+            };
+
+            $ot = $overtimes->get($key, collect());
+            $otHours = round((float) $ot->sum(fn ($o) => (float) $o->hours), 2);
+
+            if ($record?->check_in_at) {
+                $summary['hadir']++;
+                ($offDay) ? $summary['hadir_libur']++ : $summary['hadir_kerja']++;
+                if ($record->status === Attendance::STATUS_LATE) {
+                    $summary['terlambat']++;
+                } elseif (! $isDinas) {
+                    $summary['tepat']++;
+                }
+            }
+            if ($offDay) {
+                $summary['libur']++;
+            }
+            if ($record?->check_out_at && ! $record->check_in_at) {
+                $summary['tidak_masuk']++;
+            }
+            if ($record?->check_in_at && ! $record->check_out_at && ! $d->isSameDay($today)) {
+                $summary['tidak_pulang']++;
+            }
+            if ($isDinas) {
+                $summary['dinas']++;
+            } elseif (! $record?->check_in_at && $trip) {
+                $summary['dinas']++;
+            } elseif (! $record?->check_in_at && $leave) {
+                $summary['izin']++;
+            } elseif (! $record?->check_in_at && $rule && ! $holiday && ! $d->isSameDay($today)) {
+                $summary['tanpa']++;
+            }
+            $summary['payroll'] += $payroll;
+            $summary['lembur_jam'] += $otHours;
+
+            $isNoPunch = ! $hasPunch && ! $holiday && ! $trip && ! $leave && $rule && ! $d->isSameDay($today);
+
+            // Tipe koreksi yang ditawarkan untuk hari yang lewat dan belum lengkap (masih dalam batas pengajuan, belum terkunci)
+            $fixType = match (true) {
+                $d->isSameDay($today) || $d->lt($submissionMin) || AttendanceLock::blocks($d) => null,
+                $isNoPunch => 'both',
+                $hasPunch && ! $record->check_in_at => 'check_in',
+                $hasPunch && ! $record->check_out_at => 'check_out',
+                default => null,
+            };
+
+            $row = [
+                'fixType' => $fixType,
+                'date' => $d->copy(),
+                'label' => $kehadiran,
+                'kehadiran' => $kehadiran,
+                'ketepatan' => $ketepatan,
+                'tone' => $tone,
+                'in' => $record?->check_in_at?->format('H:i'),
+                'out' => $record?->check_out_at?->format('H:i'),
+                'duration' => $duration,
+                'payroll' => $payroll,
+                'ot_hours' => $otHours,
+                'ot_in' => $ot->first()?->start_time ? substr($ot->first()->start_time, 0, 5) : null,
+                'ot_out' => $ot->first()?->end_time ? substr($ot->first()->end_time, 0, 5) : null,
+                'pending' => $record?->approval_status === Attendance::APPROVAL_PENDING,
+                'hours' => $rule ? substr($rule->start_time, 0, 5).'–'.substr($rule->end_time, 0, 5) : null,
+                'noPunch' => $isNoPunch,
+                'hasPunch' => $hasPunch,
+                'leave_type' => $leave?->type,
+            ];
+
+            $keep = match ($filter) {
+                'absen' => $hasPunch,
+                'tanpa' => $isNoPunch,
+                default => true,
+            };
+            if ($keep) {
+                $days[] = $row;
+            }
+        }
+
+        return ['days' => $days, 'summary' => $summary];
+    }
+}

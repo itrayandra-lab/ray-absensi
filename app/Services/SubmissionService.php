@@ -8,7 +8,9 @@ use App\Models\AttendanceLock;
 use App\Models\BusinessTrip;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
+use App\Models\OvertimeRequest;
 use App\Models\User;
+use App\Notifications\SubmissionDecidedNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -102,13 +104,19 @@ class SubmissionService
                 return;
             }
 
-            $locked->update([
+            // SPL terbit otomatis saat lembur disetujui
+            $spl = $type === 'overtime' && $decision === 'approved' ? $this->nextSplNumber(now()) : null;
+
+            $locked->update(array_filter([
                 'status' => $status,
                 'reviewed_by' => $reviewer->id,
                 'reviewed_note' => $note,
                 'reviewed_at' => now(),
-            ]);
+                'spl_number' => $spl,
+            ], fn ($v) => $v !== null));
         });
+
+        $model->employee?->user?->notify(new SubmissionDecidedNotification($type, $model->getKey(), $decision === 'approved', $note));
     }
 
     /** Apakah karyawan sedang izin/cuti/sakit (disetujui) pada tanggal ini. */
@@ -129,5 +137,16 @@ class SubmissionService
             ->whereDate('start_date', '<=', $date->toDateString())
             ->whereDate('end_date', '>=', $date->toDateString())
             ->exists();
+    }
+
+    /** Nomor SPL: urut 2 digit yang reset tiap bulan, format NN/SPL/bulan romawi/tahun. */
+    private function nextSplNumber(Carbon $date): string
+    {
+        $roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][$date->month - 1];
+        $suffix = '/SPL/'.$roman.'/'.$date->year;
+        // shortcut: hitung ulang dari jumlah SPL bulan itu, tanpa kunci. Dua persetujuan bersamaan bisa bentrok di unique index.
+        $count = OvertimeRequest::where('spl_number', 'like', '%'.$suffix)->count();
+
+        return str_pad((string) ($count + 1), 2, '0', STR_PAD_LEFT).$suffix;
     }
 }

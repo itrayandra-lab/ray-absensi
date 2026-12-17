@@ -6,7 +6,7 @@
     </x-slot>
 
     <div>
-        <div class="max-w-7xl space-y-4">
+        <div class="space-y-4">
             <form method="GET" class="card p-4 flex flex-wrap gap-3 items-end text-sm" data-live-filter>
                 <div>
                     <label class="label">Bulan</label>
@@ -35,19 +35,19 @@
                 <table class="table-modern">
                     <thead>
                         <tr>
-                            <th class="sticky left-0 z-[2] bg-slate-50">Karyawan</th>
+                            <th>Karyawan</th>
                             <th>Perusahaan & cabang</th>
                             <th>Divisi, jabatan & jam kerja</th>
                             <th>Kehadiran</th>
-                            <th class="text-right">Alpa</th>
-                            <th class="text-right">Lembur (jam)</th>
-                            <th>Catatan</th>
+                            @canany(['reports.export', 'reports.detail'])
+                                <th>Aksi</th>
+                            @endcanany
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($rows as $r)
                             <tr class="align-top">
-                                <td class="sticky left-0 z-[1] bg-white whitespace-nowrap">
+                                <td class="whitespace-nowrap">
                                     <div class="font-medium">{{ $r['name'] }}</div>
                                     <div class="font-mono text-xs text-slate-500">{{ $r['employee_code'] }}</div>
                                 </td>
@@ -63,31 +63,26 @@
                                     <div>Hadir <span class="font-semibold">{{ $r['present'] }}</span> dari {{ $r['work_days'] }} hari</div>
                                     <div class="text-xs text-slate-500">Tepat waktu {{ $r['on_time'] }} · Terlambat {{ $r['late'] }} · Dinas {{ $r['dinas'] }} · Izin & Cuti {{ $r['leave'] }}</div>
                                 </td>
-                                <td class="text-right {{ $r['alpha'] ? 'text-rose-600 font-semibold' : '' }}">{{ $r['alpha'] }}</td>
-                                <td class="text-right">{{ rtrim(rtrim(number_format($r['overtime_hours'], 2), '0'), '.') ?: '0' }}</td>
-                                <td class="text-xs">
-                                    @php
-                                        $catatan = collect([
-                                            $r['out_of_radius'] ? "Luar radius {$r['out_of_radius']}" : null,
-                                            $r['missing_checkout'] ? "Lupa Work Off {$r['missing_checkout']}" : null,
-                                            $r['pending_review'] ? "Menunggu persetujuan {$r['pending_review']}" : null,
-                                        ])->filter();
-                                    @endphp
-                                    @forelse ($catatan as $baris)
-                                        <div class="text-amber-700">{{ $baris }}</div>
-                                    @empty
-                                        <span class="text-slate-300">–</span>
-                                    @endforelse
-                                </td>
+                                @canany(['reports.export', 'reports.detail'])
+                                    <td class="whitespace-nowrap space-x-2">
+                                        @can('reports.detail')
+                                            <a href="{{ route('admin.reports.detail', ['employee' => $r['employee_id'], 'month' => $month]) }}"
+                                                class="btn-secondary !py-1 !text-xs">Detail</a>
+                                        @endcan
+                                        @can('reports.export')
+                                            <a href="{{ route('admin.reports.export', ['month' => $month, 'branch_id' => $branchId, 'employee_code' => $r['employee_code']]) }}"
+                                                class="btn-secondary !py-1 !text-xs">Export</a>
+                                        @endcan
+                                    </td>
+                                @endcanany
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="py-10 text-center text-slate-500">Belum ada karyawan.</td></tr>
+                            <tr><td colspan="{{ auth()->user()->hasAnyPermission(['reports.export', 'reports.detail']) ? 5 : 4 }}" class="py-10 text-center text-slate-500">Belum ada karyawan.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
                 @include('admin.partials.list-footer', ['rows' => $rows])
             </div>
-            <p class="text-xs text-slate-500">Alpa = hari kerja yang sudah lewat tanpa Work On, bukan hari libur, dinas, atau izin/cuti/sakit yang disetujui.</p>
         </div>
     </div>
 </x-app-layout>

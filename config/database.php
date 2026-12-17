@@ -65,6 +65,21 @@ return [
             ]) : [],
         ],
 
+        // Database server (production). Isi SERVER_DB_* di .env; dipakai lewat --connection=server
+        'server' => [
+            'driver' => 'mysql',
+            'host' => env('SERVER_DB_HOST'),
+            'port' => env('SERVER_DB_PORT', '3306'),
+            'database' => env('SERVER_DB_DATABASE'),
+            'username' => env('SERVER_DB_USERNAME'),
+            'password' => env('SERVER_DB_PASSWORD', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+        ],
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),

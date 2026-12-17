@@ -4,7 +4,7 @@
     </x-slot>
 
     <div>
-        <div class="max-w-6xl space-y-6">
+        <div class="space-y-6">
             @include('admin.partials.flash')
 
             <p class="text-sm text-slate-600">

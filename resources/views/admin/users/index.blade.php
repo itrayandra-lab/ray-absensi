@@ -4,7 +4,7 @@
     </x-slot>
 
     <div>
-        <div class="max-w-6xl space-y-4">
+        <div class="space-y-4">
             @include('admin.partials.flash')
             <p class="text-sm text-slate-600">Atur role, cabang, dan reset password untuk pengguna yang lupa akses atau perlu perubahan hak akses.</p>
 

@@ -4,7 +4,7 @@
     </x-slot>
 
     <div>
-        <div class="max-w-7xl space-y-4">
+        <div class="space-y-4">
             @include('admin.partials.flash')
 
             @if ($allDates)
@@ -104,7 +104,7 @@
                                 {{-- Status kehadiran, flag, dan catatan sistem --}}
                                 <td class="max-w-xs">
                                     @if ($a->status === 'late') <span class="badge-amber">Terlambat</span>
-                                    @elseif ($a->status === 'absent') <span class="badge-red">Alpa</span>
+                                    @elseif ($a->status === 'absent') <span class="badge-red">Tidak Hadir</span>
                                     @else <span class="badge-green">Tepat waktu</span> @endif
                                     @if ($a->flag_out_of_radius) <span class="badge-red">Di luar radius</span> @endif
                                     @if ($a->flag_missing_checkout) <span class="badge-red">Lupa Work Off</span> @endif
