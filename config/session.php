@@ -33,7 +33,8 @@ return [
     */
 
     // Dalam menit. 525600 = 365 hari; setiap request memperpanjang sesi, jadi login tidak expired selama 365 hari.
-    'lifetime' => (int) env('SESSION_LIFETIME', 525600),
+    // Menit. 43200 = 30 hari: user harus login ulang setelah sebulan tidak aktif
+    'lifetime' => (int) env('SESSION_LIFETIME', 43200),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 

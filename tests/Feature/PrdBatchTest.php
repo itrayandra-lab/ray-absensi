@@ -216,8 +216,8 @@ class PrdBatchTest extends TestCase
         $this->assertSame(1, $admin->notifications()->count());
     }
 
-    public function test_session_lasts_365_days(): void
+    public function test_session_lasts_30_days(): void
     {
-        $this->assertSame(365 * 24 * 60, (int) config('session.lifetime'));
+        $this->assertSame(30 * 24 * 60, (int) config('session.lifetime'));
     }
 }

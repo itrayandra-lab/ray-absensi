@@ -17,7 +17,7 @@ class ImportEmployeeMasterCommand extends Command
 {
     private string $conn;
 
-    protected $signature = 'employees:import-hr {path? : Lokasi file Excel data karyawan. Kosong = storage/app/imports/employee data.xlsx} {--commit : Tulis ke database. Tanpa opsi ini hanya simulasi} {--connection= : Koneksi database tujuan, misalnya server. Kosong = database di .env} {--exclude=* : Kode karyawan yang dilewati, misalnya karyawan yang sudah dihapus}';
+    protected $signature = 'employees:import-hr {path? : Lokasi file Excel data karyawan. Kosong = storage/app/imports/employee data.xlsx} {--commit : Tulis ke database. Tanpa opsi ini hanya simulasi} {--dry-run : Simulasi saja, tidak menulis apa pun. Tidak bisa dipakai bersama --commit} {--connection= : Koneksi database tujuan, misalnya server. Kosong = database di .env} {--exclude=* : Kode karyawan yang dilewati, misalnya karyawan yang sudah dihapus}';
 
     protected $description = 'Melengkapi data karyawan dari Excel HR tanpa menimpa data Humora yang sudah ada';
 
@@ -59,6 +59,11 @@ class ImportEmployeeMasterCommand extends Command
     {
         $rows = IOFactory::load($this->argument('path') ?: storage_path('app/imports/employee data.xlsx'))->getActiveSheet()->toArray(null, true, true, false);
         $header = array_flip(array_map(fn ($h) => trim((string) $h), array_shift($rows)));
+        if ($this->option('dry-run') && $this->option('commit')) {
+            $this->error('Pakai salah satu: --dry-run (simulasi) atau --commit (tulis), jangan keduanya.');
+
+            return self::FAILURE;
+        }
         $commit = (bool) $this->option('commit');
         $excluded = array_map('strval', (array) $this->option('exclude'));
         $this->conn = $this->option('connection') ?: config('database.default');
