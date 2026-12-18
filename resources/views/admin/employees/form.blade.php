@@ -232,9 +232,13 @@
                 <section class="space-y-4 border-t border-slate-100 pt-6">
                     <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Akun login</h3>
                     @if ($employee->user_id)
-                        <p class="text-sm text-slate-600">Akun login: <span class="font-medium">{{ $employee->user->email }}</span></p>
+                        <p class="text-sm text-slate-600">Username: <span class="font-medium">{{ $employee->user->username ?? '-' }}</span> · Email: <span class="font-medium">{{ $employee->user->email ?? '-' }}</span></p>
                     @else
-                        <p class="hint">Opsional. Isi jika karyawan akan absen sendiri lewat browser.</p>
+                        @if ($employee->exists)
+                            <p class="hint">Opsional. Isi email dan password awal kalau karyawan ini perlu akun login.</p>
+                        @else
+                            <p class="hint">Akun user dibuat otomatis dengan username = ID karyawan, dan muncul di Pengguna &amp; Akses. Email dan password awal opsional. Kalau password kosong, karyawan masuk lewat SSO atau reset password.</p>
+                        @endif
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div>
                                 <label class="label">Email login</label>

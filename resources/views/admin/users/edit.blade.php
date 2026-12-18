@@ -52,6 +52,18 @@
                     <a href="{{ route('admin.users.index') }}" class="btn-secondary">Batal</a>
                 </div>
             </form>
+
+            @can('users.delete')
+                @unless ($user->is(auth()->user()))
+                    <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="card space-y-3 border-rose-200 p-5"
+                        data-confirm="Hapus akun {{ $user->name }} secara permanen? Tindakan ini tidak bisa dibatalkan." data-confirm-title="Hapus akun" data-confirm-text="Hapus" data-confirm-tone="danger">
+                        @csrf @method('DELETE')
+                        <p class="text-sm font-semibold text-rose-700">Hapus akun</p>
+                        <p class="hint">Akun login dihapus permanen. Data karyawan tetap ada dan hanya terlepas dari akun ini.</p>
+                        <button class="btn-danger">Hapus akun</button>
+                    </form>
+                @endunless
+            @endcan
         </div>
     </div>
 </x-app-layout>

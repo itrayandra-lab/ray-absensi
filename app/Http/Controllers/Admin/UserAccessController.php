@@ -84,7 +84,20 @@ class UserAccessController extends Controller
         return redirect()->route('admin.users.index')->with('status', "Akses {$user->name} diperbarui.");
     }
 
+    /** Hapus akun permanen. Data karyawan tetap ada, hanya terlepas dari akun login-nya. */
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        $this->guardTarget($request, $user);
+        abort_if($user->is($request->user()), 403, 'Akun sendiri tidak bisa dihapus.');
+
+        $name = $user->name;
+        $user->delete();
+
+        return redirect()->route('admin.users.index')->with('status', "Akun {$name} dihapus.");
+    }
+
     /** Role yang boleh diberikan oleh user yang sedang login. */
+
     private function assignableRoles(Request $request)
     {
         return Role::query()

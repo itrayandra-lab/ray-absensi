@@ -15,6 +15,7 @@ use App\Models\WorkSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\View\View;
 
@@ -82,18 +83,11 @@ class EmployeeController extends Controller
         $data = $this->validated($request);
 
         DB::transaction(function () use ($data, $request) {
-            $user = null;
-            if (! empty($data['login_email'])) {
-                $user = User::create([
-                    'name' => $data['name'],
-                    'email' => $data['login_email'],
-                    'password' => $data['password'],
-                    'role' => User::ROLE_EMPLOYEE,
-                ]);
-            }
+            // Setiap karyawan baru langsung punya akun user (muncul di Pengguna & Akses)
+            $user = $this->createAccount($data);
 
             $employee = Employee::create(array_merge($this->identity($data, $request), [
-                'user_id' => $user?->id,
+                'user_id' => $user->id,
                 'branch_id' => $data['branch_id'],
                 'work_schedule_id' => $data['work_schedule_id'],
                 'position_id' => $data['position_id'],
@@ -103,6 +97,19 @@ class EmployeeController extends Controller
         });
 
         return redirect()->route('admin.employees.index')->with('status', 'Karyawan berhasil ditambahkan.');
+    }
+
+    /** Detail karyawan (read-only). Data sensitif hanya tampil dengan izin employees.sensitive. */
+    public function show(Request $request, Employee $employee): View
+    {
+        $this->authorizeBranch($request, $employee);
+
+        return view('admin.employees.show', [
+            'employee' => $employee->load(['user', 'company', 'division', 'position', 'branch', 'workSchedule']),
+            'branches' => $employee->allowedBranches(),
+            'canSensitive' => $request->user()->can('employees.sensitive'),
+            'canContract' => $request->user()->can('employees.contract'),
+        ]);
     }
 
     public function edit(Request $request, Employee $employee): View
@@ -129,15 +136,14 @@ class EmployeeController extends Controller
             $employee->permittedBranches()->sync($data['branch_ids']);
 
 
-            // Akun login dibuat jika belum ada dan email diisi
-            if (! $employee->user_id && ! empty($data['login_email'])) {
-                $user = User::create([
-                    'name' => $data['name'],
-                    'email' => $data['login_email'],
-                    'password' => $data['password'],
-                    'role' => User::ROLE_EMPLOYEE,
-                ]);
-                $employee->update(['user_id' => $user->id]);
+            if (! $employee->user_id) {
+                // Saat edit, akun opsional: dibuat hanya kalau email login diisi
+                if (! empty($data['login_email'])) {
+                    $employee->update(['user_id' => $this->createAccount($data)->id]);
+                }
+            } else {
+                // Username mengikuti ID karyawan kalau diubah
+                $employee->user->forceFill(['username' => $data['employee_code']])->save();
             }
         });
 
@@ -214,10 +220,22 @@ class EmployeeController extends Controller
         return $attributes;
     }
 
+    /** Akun user karyawan: username = ID karyawan. Tanpa password awal, diisi acak (login lewat SSO atau reset password). */
+    private function createAccount(array $data): User
+    {
+        return User::create([
+            'name' => $data['name'],
+            'email' => $data['login_email'],
+            'username' => $data['employee_code'],
+            'password' => $data['password'] ?? Str::random(40),
+            'role' => User::ROLE_EMPLOYEE,
+        ]);
+    }
+
     private function validated(Request $request, ?Employee $employee = null): array
     {
         $data = $request->validate([
-            'employee_code' => ['required', 'string', 'max:30', 'unique:employees,employee_code'.($employee?->exists ? ','.$employee->id : '')],
+            'employee_code' => ['required', 'string', 'max:30', 'unique:employees,employee_code'.($employee?->exists ? ','.$employee->id : ''), 'unique:users,username'.($employee?->user_id ? ','.$employee->user_id : '')],
             'name' => ['required', 'string', 'max:100'],
             'company_id' => ['required', 'exists:companies,id'],
             'branch_id' => ['required', 'exists:branches,id'],

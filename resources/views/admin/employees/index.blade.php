@@ -43,13 +43,8 @@
                                     </p>
                                     <p class="font-mono text-xs text-slate-500">{{ $employee->employee_code }}</p>
                                 </div>
-                                <div class="flex shrink-0 items-center gap-3 text-sm">
-                                    <a href="{{ route('admin.employees.edit', $employee) }}" class="link">Edit</a>
-                                    <form method="POST" action="{{ route('admin.employees.destroy', $employee) }}"
-                                        data-confirm="Hapus karyawan ini? Data yang dihapus tidak dapat dikembalikan." data-confirm-title="Hapus karyawan" data-confirm-text="Hapus" data-confirm-tone="danger">
-                                        @csrf @method('DELETE')
-                                        <button class="link-danger">Hapus</button>
-                                    </form>
+                                <div class="shrink-0 text-sm">
+                                    @include('admin.employees.partials.row-actions')
                                 </div>
                             </div>
                             <dl class="grid grid-cols-1 gap-x-4 gap-y-1 text-sm">
@@ -123,13 +118,8 @@
                                         @endif
                                     </td>
                                     <td class="whitespace-nowrap text-sm">{{ $employee->workSchedule?->name ?? '—' }}</td>
-                                    <td class="whitespace-nowrap text-right">
-                                        <a href="{{ route('admin.employees.edit', $employee) }}" class="link">Edit</a>
-                                        <form method="POST" action="{{ route('admin.employees.destroy', $employee) }}" class="ml-3 inline"
-                                            data-confirm="Hapus karyawan ini? Data yang dihapus tidak dapat dikembalikan." data-confirm-title="Hapus karyawan" data-confirm-text="Hapus" data-confirm-tone="danger">
-                                            @csrf @method('DELETE')
-                                            <button class="link-danger">Hapus</button>
-                                        </form>
+                                    <td class="text-right">
+                                        @include('admin.employees.partials.row-actions')
                                     </td>
                                 </tr>
                             @empty

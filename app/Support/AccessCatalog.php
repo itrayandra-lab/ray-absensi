@@ -50,6 +50,7 @@ class AccessCatalog
             'branches.manage' => 'Kelola cabang dan radius',
             'data.all_branches' => 'Lihat dan kelola data semua cabang',
             'users.manage' => 'Kelola pengguna, atur ulang akses, dan reset password',
+            'users.delete' => 'Hapus akun pengguna secara permanen',
             'roles.manage' => 'kelola role dan hak akses',
         ];
     }

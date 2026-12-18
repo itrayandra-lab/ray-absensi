@@ -101,8 +101,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
     });
 
     // Karyawan
-    Route::resource('employees', EmployeeController::class)->except(['show'])->middleware('permission:employees.manage');
     Route::get('employees/export', [EmployeeController::class, 'export'])->middleware('permission:employees.export')->name('employees.export');
+    Route::resource('employees', EmployeeController::class)->middleware('permission:employees.manage');
 
     // Persetujuan perubahan data pribadi dan karyawan (HR)
     Route::middleware("permission:profil.approve")->group(function () {
@@ -189,6 +189,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
         Route::get('users', [UserAccessController::class, 'index'])->name('users.index');
         Route::get('users/{user}/edit', [UserAccessController::class, 'edit'])->name('users.edit');
         Route::put('users/{user}', [UserAccessController::class, 'update'])->name('users.update');
+        Route::delete('users/{user}', [UserAccessController::class, 'destroy'])->middleware('permission:users.delete')->name('users.destroy');
     });
 
     // Role dan permission
