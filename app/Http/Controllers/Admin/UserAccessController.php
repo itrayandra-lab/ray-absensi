@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\Employee;
 use App\Models\User;
 use App\Support\ListQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
 
@@ -41,7 +44,39 @@ class UserAccessController extends Controller
             'user' => $user->load(['employee', 'roles']),
             'roles' => $this->assignableRoles($request),
             'branches' => Branch::orderBy('name')->get(),
+            // Karyawan yang belum punya akun (terputus), untuk dihubungkan ke akun ini
+            'freeEmployees' => Employee::with('company')->whereNull('user_id')->orderBy('name')->get(),
         ]);
+    }
+
+    /** Hubungkan akun ke satu karyawan yang belum punya akun, atau putuskan (employee_id kosong). */
+    public function linkEmployee(Request $request, User $user): RedirectResponse
+    {
+        $this->guardTarget($request, $user);
+        $data = $request->validate(['employee_id' => ['nullable', 'integer', 'exists:employees,id']]);
+
+        DB::transaction(function () use ($user, $data) {
+            $current = $user->employee;
+            $target = $data['employee_id'] ? Employee::lockForUpdate()->findOrFail($data['employee_id']) : null;
+
+            if ($target && $target->user_id && $target->user_id !== $user->id) {
+                throw ValidationException::withMessages(['employee_id' => 'Karyawan ini sudah terhubung ke akun lain.']);
+            }
+            if ($target && User::where('username', $target->employee_code)->where('id', '!=', $user->id)->exists()) {
+                throw ValidationException::withMessages(['employee_id' => 'ID karyawan ini sudah menjadi username akun lain. Gabungkan akun gandanya dulu.']);
+            }
+
+            // Satu akun hanya untuk satu karyawan: karyawan lama dilepas
+            if ($current && $current->isNot($target)) {
+                $current->update(['user_id' => null]);
+            }
+            $target?->update(['user_id' => $user->id]);
+            $user->forceFill(['username' => $target?->employee_code])->save();
+        });
+
+        $message = $data['employee_id'] ? "{$user->name} dihubungkan ke karyawan." : "{$user->name} diputus dari data karyawan.";
+
+        return redirect()->route('admin.users.edit', $user)->with('status', $message);
     }
 
     public function update(Request $request, User $user): RedirectResponse

@@ -53,6 +53,73 @@
                 </div>
             </form>
 
+            @can('users.link_employee')
+                <form method="POST" action="{{ route('admin.users.employee', $user) }}" class="card space-y-3 p-5 sm:p-6">
+                    @csrf @method('PUT')
+                    <p class="label">Data karyawan</p>
+                    @if ($user->employee)
+                        <p class="text-sm text-slate-600">Terhubung ke <span class="font-medium">{{ $user->employee->employee_code }} · {{ $user->employee->name }}</span></p>
+                    @else
+                        <p class="text-sm text-amber-700">Akun ini belum terhubung ke data karyawan.</p>
+                    @endif
+                    @php
+                        $employeeOptions = $freeEmployees->map(fn ($e) => ['id' => $e->id, 'name' => $e->name, 'code' => $e->employee_code, 'company' => $e->company?->nama ?? '-'])->values();
+                    @endphp
+                    <script>
+                        function linkEmployeePicker(options, currentId) {
+                            return {
+                                open: false, q: '', selectedId: currentId || '',
+                                get selected() { return options.find(o => String(o.id) === String(this.selectedId)) || null; },
+                                get filtered() {
+                                    const term = this.q.trim().toLowerCase();
+                                    return term ? options.filter(o => (o.name + ' ' + o.code + ' ' + o.company).toLowerCase().includes(term)) : options;
+                                },
+                                choose(id) { this.selectedId = id; this.open = false; this.q = ''; },
+                                toggle() { this.open = !this.open; if (this.open) this.$nextTick(() => this.$refs.search?.focus()); },
+                            };
+                        }
+                    </script>
+                    {{-- Karyawan saat ini ikut jadi pilihan supaya tidak hilang dari daftar --}}
+                    <div x-data="linkEmployeePicker(@js($employeeOptions->when($user->employee, fn ($c) => $c->prepend(['id' => $user->employee->id, 'name' => $user->employee->name, 'code' => $user->employee->employee_code, 'company' => $user->employee->company?->nama ?? '-']))->values()), {{ (int) $user->employee?->id }})"
+                         @click.outside="open = false" @keydown.escape.window="open = false" class="relative">
+                        <input type="hidden" name="employee_id" :value="selectedId">
+
+                        <button type="button" @click="toggle()" :aria-expanded="open.toString()"
+                            class="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-left text-sm shadow-sm transition hover:border-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/15">
+                            <span class="min-w-0 truncate" :class="selected ? 'text-slate-900' : 'text-slate-400'"
+                                x-text="selected ? selected.code + ' · ' + selected.name : '— tidak terhubung —'"></span>
+                            <x-icon name="chevron" class="h-4 w-4 shrink-0 text-slate-400 transition" x-bind:class="open ? 'rotate-180' : ''" />
+                        </button>
+
+                        <div x-show="open" x-cloak x-transition.opacity.duration.150ms
+                            class="absolute z-30 mt-2 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10">
+                            <div class="border-b border-slate-100 p-2">
+                                <input x-ref="search" x-model="q" type="search" placeholder="Cari nama, ID karyawan, atau perusahaan"
+                                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/15">
+                            </div>
+                            <ul class="max-h-72 overflow-y-auto p-1.5" role="listbox">
+                                <li>
+                                    <button type="button" @click="choose('')" class="w-full rounded-xl px-3 py-2.5 text-left text-sm text-rose-700 transition hover:bg-rose-50">Putuskan dari karyawan</button>
+                                </li>
+                                <template x-for="item in filtered" :key="item.id">
+                                    <li>
+                                        <button type="button" @click="choose(item.id)" role="option"
+                                            class="flex w-full flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition hover:bg-indigo-50"
+                                            :class="String(selectedId) === String(item.id) ? 'bg-indigo-50' : ''">
+                                            <span class="text-sm font-medium text-slate-900" x-text="item.name"></span>
+                                            <span class="text-xs text-slate-500" x-text="item.code + ' · ' + item.company"></span>
+                                        </button>
+                                    </li>
+                                </template>
+                                <li x-show="filtered.length === 0" class="px-3 py-6 text-center text-sm text-slate-500">Tidak ada karyawan yang cocok.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <p class="hint">Hanya karyawan yang belum punya akun yang tampil. Username akun akan diisi dari ID karyawan.</p>
+                    <button class="btn-primary">Simpan hubungan</button>
+                </form>
+            @endcan
+
             @can('users.delete')
                 @unless ($user->is(auth()->user()))
                     <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="card space-y-3 border-rose-200 p-5"

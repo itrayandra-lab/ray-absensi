@@ -51,6 +51,7 @@ class AccessCatalog
             'data.all_branches' => 'Lihat dan kelola data semua cabang',
             'users.manage' => 'Kelola pengguna, atur ulang akses, dan reset password',
             'users.delete' => 'Hapus akun pengguna secara permanen',
+            'users.link_employee' => 'Hubungkan atau putuskan akun pengguna dengan data karyawan',
             'roles.manage' => 'kelola role dan hak akses',
         ];
     }
@@ -61,7 +62,7 @@ class AccessCatalog
         $hr = [
             'admin.access', 'dashboard.view', 'employees.manage', 'employees.export', 'attendance.review', 'attendance.logs.view', 'attendance.logs.edit', 'attendance.logs.export', 'reports.detail',
             'submissions.review', 'overtime.review', 'reports.view', 'reports.export', 'spl.view', 'holidays.manage', 'master.manage',
-            'data.all_branches', 'users.manage', 'attendance.lock', 'attendance.location_events', 'announcements.manage', 'settings.cutoff',
+            'data.all_branches', 'users.manage', 'users.link_employee', 'attendance.lock', 'attendance.location_events', 'announcements.manage', 'settings.cutoff',
             'employees.sensitive',
         ];
 

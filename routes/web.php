@@ -189,6 +189,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
         Route::get('users', [UserAccessController::class, 'index'])->name('users.index');
         Route::get('users/{user}/edit', [UserAccessController::class, 'edit'])->name('users.edit');
         Route::put('users/{user}', [UserAccessController::class, 'update'])->name('users.update');
+        Route::put('users/{user}/employee', [UserAccessController::class, 'linkEmployee'])->middleware('permission:users.link_employee')->name('users.employee');
         Route::delete('users/{user}', [UserAccessController::class, 'destroy'])->middleware('permission:users.delete')->name('users.destroy');
     });
 

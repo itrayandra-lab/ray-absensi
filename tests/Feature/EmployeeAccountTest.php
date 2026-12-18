@@ -75,6 +75,22 @@ class EmployeeAccountTest extends TestCase
         $this->assertSame('30002', User::findOrFail($employee->fresh()->user_id)->username);
     }
 
+    public function test_editing_is_not_blocked_when_another_account_holds_the_username(): void
+    {
+        $admin = $this->admin();
+        $payload = $this->payload();
+        // Akun lama (mis. duplikat SSO) memegang username 30003, sedangkan karyawan terhubung ke akun lain
+        User::create(['name' => 'Lama', 'password' => 'password', 'role' => User::ROLE_EMPLOYEE, 'username' => '30003']);
+        $linked = User::create(['name' => 'Budi', 'password' => 'password', 'role' => User::ROLE_EMPLOYEE, 'email' => 'budi@test.id']);
+        $employee = Employee::create(['employee_code' => '30003', 'name' => 'Budi', 'company_id' => $payload['company_id'], 'status' => 'Active', 'branch_id' => $payload['branch_id'], 'user_id' => $linked->id]);
+
+        $this->actingAs($admin)->put(route('admin.employees.update', $employee), array_merge($payload, ['employee_code' => '30003', 'name' => 'Budi Edit']))
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame('Budi Edit', $employee->fresh()->name);
+        $this->assertNull($linked->fresh()->username);
+    }
+
     public function test_employee_code_already_used_as_username_is_rejected(): void
     {
         $this->actingAs($this->admin());

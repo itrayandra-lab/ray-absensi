@@ -55,6 +55,8 @@ Permission lama yang memakai `manage` tetap dipertahankan. Fitur baru sebaiknya 
 | `branches.manage` | Manage | Kelola cabang dan radius |
 | `data.all_branches` | Akses | Lihat dan kelola data semua cabang |
 | `users.manage` | Manage | Kelola pengguna, atur ulang akses, dan reset password |
+| `users.delete` | Delete | Hapus akun pengguna secara permanen |
+| `users.link_employee` | Edit | Hubungkan atau putuskan akun pengguna dengan data karyawan |
 | `roles.manage` | Manage | Kelola role dan hak akses |
 
 ## Role bawaan

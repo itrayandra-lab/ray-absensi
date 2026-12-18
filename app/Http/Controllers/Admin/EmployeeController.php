@@ -142,8 +142,11 @@ class EmployeeController extends Controller
                     $employee->update(['user_id' => $this->createAccount($data)->id]);
                 }
             } else {
-                // Username mengikuti ID karyawan kalau diubah
-                $employee->user->forceFill(['username' => $data['employee_code']])->save();
+                // Username mengikuti ID karyawan. Dilewati kalau sudah dipakai akun lain, supaya edit data tidak terblokir.
+                $taken = User::where('username', $data['employee_code'])->where('id', '!=', $employee->user_id)->exists();
+                if (! $taken) {
+                    $employee->user->forceFill(['username' => $data['employee_code']])->save();
+                }
             }
         });
 
@@ -235,7 +238,7 @@ class EmployeeController extends Controller
     private function validated(Request $request, ?Employee $employee = null): array
     {
         $data = $request->validate([
-            'employee_code' => ['required', 'string', 'max:30', 'unique:employees,employee_code'.($employee?->exists ? ','.$employee->id : ''), 'unique:users,username'.($employee?->user_id ? ','.$employee->user_id : '')],
+            'employee_code' => ['required', 'string', 'max:30', 'unique:employees,employee_code'.($employee?->exists ? ','.$employee->id : ''), ...($employee?->exists ? [] : ['unique:users,username'])],
             'name' => ['required', 'string', 'max:100'],
             'company_id' => ['required', 'exists:companies,id'],
             'branch_id' => ['required', 'exists:branches,id'],
