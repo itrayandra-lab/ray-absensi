@@ -54,11 +54,11 @@
                         </div>
                         <div x-show="t !== 'check_out'">
                             <label class="label">Jam masuk</label>
-                            <input type="time" name="claimed_check_in" value="{{ old('claimed_check_in') }}" class="input" :required="t !== 'check_out'" :disabled="t === 'check_out'">
+                            <x-time-input name="claimed_check_in" :value="old('claimed_check_in')" x-bind:required="t !== 'check_out'" x-bind:disabled="t === 'check_out'" />
                         </div>
                         <div x-show="t !== 'check_in'">
                             <label class="label">Jam pulang</label>
-                            <input type="time" name="claimed_check_out" value="{{ old('claimed_check_out') }}" class="input" :required="t !== 'check_in'" :disabled="t === 'check_in'">
+                            <x-time-input name="claimed_check_out" :value="old('claimed_check_out')" x-bind:required="t !== 'check_in'" x-bind:disabled="t === 'check_in'" />
                         </div>
                     </div>
                     <div>
@@ -172,11 +172,11 @@
                         </div>
                         <div>
                             <label class="label">Jam mulai</label>
-                            <input type="time" name="start_time" value="{{ old('start_time') }}" required class="input">
+                            <x-time-input name="start_time" :value="old('start_time')" required />
                         </div>
                         <div>
                             <label class="label">Jam selesai</label>
-                            <input type="time" name="end_time" value="{{ old('end_time') }}" required class="input">
+                            <x-time-input name="end_time" :value="old('end_time')" required />
                         </div>
                     </div>
                     <div>

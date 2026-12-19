@@ -35,12 +35,12 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label class="label">Jam masuk</label>
-                    <input type="datetime-local" name="check_in_at" value="{{ old('check_in_at', $log->check_in_at?->format('Y-m-d\TH:i')) }}" class="input">
+                    <x-datetime-input name="check_in_at" :value="old('check_in_at', $log->check_in_at?->format('Y-m-d\TH:i'))" />
                     <x-input-error :messages="$errors->get('check_in_at')" class="mt-1.5" />
                 </div>
                 <div>
                     <label class="label">Jam pulang</label>
-                    <input type="datetime-local" name="check_out_at" value="{{ old('check_out_at', $log->check_out_at?->format('Y-m-d\TH:i')) }}" class="input">
+                    <x-datetime-input name="check_out_at" :value="old('check_out_at', $log->check_out_at?->format('Y-m-d\TH:i'))" />
                     <x-input-error :messages="$errors->get('check_out_at')" class="mt-1.5" />
                 </div>
                 <div>

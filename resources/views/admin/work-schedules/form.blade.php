@@ -57,11 +57,11 @@
                                 <div class="col-span-2 grid grid-cols-2 gap-3 sm:col-span-2" x-show="on" x-cloak>
                                     <div>
                                         <span class="mb-1 block text-xs text-slate-500 sm:hidden">Masuk</span>
-                                        <input type="time" name="days[{{ $num }}][start]" value="{{ $rows[$num]['start'] }}" :required="on" class="input">
+                                        <x-time-input name="days[{{ $num }}][start]" :value="$rows[$num]['start']" x-bind:required="on" />
                                     </div>
                                     <div>
                                         <span class="mb-1 block text-xs text-slate-500 sm:hidden">Pulang</span>
-                                        <input type="time" name="days[{{ $num }}][end]" value="{{ $rows[$num]['end'] }}" :required="on" class="input">
+                                        <x-time-input name="days[{{ $num }}][end]" :value="$rows[$num]['end']" x-bind:required="on" />
                                     </div>
                                 </div>
 

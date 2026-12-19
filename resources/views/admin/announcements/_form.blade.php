@@ -28,12 +28,12 @@
     <div class="grid gap-4 sm:grid-cols-2">
         <div>
             <label class="label">Terbitkan pada (opsional)</label>
-            <input type="datetime-local" name="publish_at" value="{{ old('publish_at', $announcement?->publish_at?->format('Y-m-d\TH:i')) }}" class="input">
+            <x-datetime-input name="publish_at" :value="old('publish_at', $announcement?->publish_at?->format('Y-m-d\TH:i'))" />
             <p class="mt-1 text-xs text-slate-500">Kosongkan untuk langsung terbit. Notifikasi dikirim pada waktu ini.</p>
         </div>
         <div>
             <label class="label">Tampil sampai (opsional)</label>
-            <input type="datetime-local" name="expires_at" value="{{ old('expires_at', $announcement?->expires_at?->format('Y-m-d\TH:i')) }}" class="input">
+            <x-datetime-input name="expires_at" :value="old('expires_at', $announcement?->expires_at?->format('Y-m-d\TH:i'))" />
             <p class="mt-1 text-xs text-slate-500">Kosongkan jika pengumuman tampil terus sampai dihapus.</p>
         </div>
     </div>
