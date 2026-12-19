@@ -4,7 +4,7 @@
     </x-slot>
 
     <div>
-        <div class="max-w-xl">
+        <div class="">
             @include('admin.partials.flash')
 
             <form method="POST" action="{{ $division->exists ? route('admin.divisions.update', $division) : route('admin.divisions.store') }}"

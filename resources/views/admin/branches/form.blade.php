@@ -7,7 +7,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <div>
-        <div class="max-w-3xl">
+        <div class="">
             <form method="POST" action="{{ $branch->exists ? route('admin.branches.update', $branch) : route('admin.branches.store') }}"
                 class="card p-5 sm:p-6 space-y-5">
                 @csrf

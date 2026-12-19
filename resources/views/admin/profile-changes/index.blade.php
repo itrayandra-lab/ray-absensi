@@ -3,7 +3,7 @@
         <h2 class="page-title">Perubahan Data Profil</h2>
     </x-slot>
 
-    <div class="mx-auto max-w-4xl space-y-4">
+    <div class=" space-y-4">
         @if (session('status'))
             <p class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{{ session('status') }}</p>
         @endif

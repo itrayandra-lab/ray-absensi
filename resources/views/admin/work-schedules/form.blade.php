@@ -19,7 +19,7 @@
     @endphp
 
     <div>
-        <div class="max-w-2xl">
+        <div class="">
             @include('admin.partials.flash')
 
             <form method="POST" action="{{ $schedule->exists ? route('admin.work-schedules.update', $schedule) : route('admin.work-schedules.store') }}"

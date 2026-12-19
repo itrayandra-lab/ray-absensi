@@ -4,7 +4,7 @@
     </x-slot>
 
     <div>
-        <div class="max-w-2xl space-y-4">
+        <div class=" space-y-4">
             @include('admin.partials.flash')
             @if ($errors->any())
                 <div class="alert-error">@foreach ($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>

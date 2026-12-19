@@ -64,7 +64,7 @@
         ];
     @endphp
 
-    <div class="mx-auto max-w-4xl space-y-4">
+    <div class=" space-y-4">
         @foreach ($sections as $item)
             <section class="card p-5">
                 <h3 class="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">{{ $item['title'] }}</h3>
