@@ -5,11 +5,13 @@
         </button>
     @endpush
     <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&display=swap" rel="stylesheet">
-    <style>.md-waqf { font-size: .55em; margin-inline: .35em; }
+    <style>.md-pull { margin-top: -1.5rem; } .md-pull-sm { margin-top: -.75rem; }
+        @media (min-width: 1024px) { .md-pull { margin-top: -2rem; } .md-pull-sm { margin-top: 0; } }
+        .md-waqf { font-size: .55em; margin-inline: .35em; }
         .md-ayah { margin-inline-start: .4em; }
         .md-arab { font-family: 'Amiri Quran', 'Amiri', 'Scheherazade New', 'Traditional Arabic', serif; direction: rtl; line-height: 2.2; }</style>
 
-    <div x-data="muslim(@js($view), @js($surah), @js(route('muslim.index', [], false)))" x-init="init()" @md-opts.window="opts = !opts" :class="view === 'surah' ? '-mt-6 lg:-mt-8' : '-mt-3 lg:mt-0'" class="mx-auto max-w-2xl space-y-4 pb-6">
+    <div x-data="muslim(@js($view), @js($surah), @js(route('muslim.index', [], false)))" x-init="init()" @md-opts.window="opts = !opts" :class="view === 'surah' ? 'md-pull' : 'md-pull-sm'" class="mx-auto max-w-2xl space-y-4 pb-6">
         <audio x-ref="audio" @ended="ended()" class="hidden"></audio>
 
         {{-- Beranda --}}
@@ -103,8 +105,8 @@
 
         {{-- Baca surah --}}
         <template x-if="view === 'surah' && surah">
-            <div class="-mx-4 !mt-0 sm:mx-0">
-                <div class="sticky top-16 z-10 flex items-center bg-indigo-600 text-white sm:rounded-t-2xl">
+            <div style="margin-top:0" class="-mx-4 sm:mx-0">
+                <div style="position:sticky;top:4rem;z-index:10" class="flex items-center bg-indigo-600 text-white sm:rounded-t-2xl">
                     <button type="button" @click="openSurah(surah.nomor - 1)" :disabled="surah.nomor <= 1" class="h-10 w-10 text-lg disabled:opacity-30" aria-label="Surah sebelumnya">&lsaquo;</button>
                     <button type="button" @click="openDd('juz')" class="flex h-10 w-28 shrink-0 items-center justify-center gap-1 text-sm font-semibold"><span x-text="'Juz ' + juz"></span><svg class="h-4 w-4 shrink-0 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
                     <span class="h-4 w-px bg-white/30"></span>
@@ -204,8 +206,6 @@
                         </div>
                     </article>
                 </template>
-            </div>
-        </template>
             </div>
         </template>
 
