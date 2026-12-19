@@ -48,17 +48,30 @@
 
             <div class="lg:pl-64">
                 {{-- Top bar mobile --}}
+                @php $isHome = request()->routeIs('home'); @endphp
                 <header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200/70 bg-white/80 px-4 backdrop-blur lg:hidden">
-                    <img src="{{ asset('brand/logo.png') }}" alt="Humora" class="h-11 w-auto">
-                    <div class="flex items-center gap-3">
-                        <x-live-clock />
-                        <x-notification-bell />
-                    </div>
+                    @if ($isHome)
+                        <img src="{{ asset('brand/logo.png') }}" alt="Humora" class="h-11 w-auto">
+                        <div class="flex items-center gap-3">
+                            <x-live-clock />
+                            <x-notification-bell />
+                        </div>
+                    @else
+                        <button type="button" onclick="history.length > 1 ? history.back() : location.href='{{ route('home') }}'" class="grid h-10 w-10 place-items-center text-slate-700" aria-label="Kembali">
+                            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+                        </button>
+                        <img src="{{ asset('brand/logo.png') }}" alt="Humora" class="h-11 w-auto">
+                        <div class="flex items-center">
+                            @stack('header-actions')
+                            <x-notification-bell />
+                        </div>
+                    @endif
                 </header>
 
                 {{-- Bar atas desktop: jam dan notifikasi di pojok kanan atas --}}
                 <div class="sticky top-0 z-20 hidden h-16 items-center justify-end border-b border-slate-200/70 bg-white/80 px-8 backdrop-blur lg:flex">
                     <div class="flex items-center gap-3">
+                        @stack('header-actions')
                         <x-live-clock />
                         <x-notification-bell />
                     </div>

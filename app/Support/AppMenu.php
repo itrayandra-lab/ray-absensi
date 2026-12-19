@@ -25,6 +25,7 @@ class AppMenu
                 [
                     self::item('absen.show', 'clock', 'indigo', 'Absensi', 'Work On / Work Off dengan GPS dan selfie'),
                     self::item('riwayat.index', 'calendar', 'emerald', 'Riwayat Absensi', 'Rekap absen per periode'),
+                    self::item('muslim.index', 'mosque', 'emerald', 'Muslim Daily', 'Al-Qur\'an, doa harian, murottal, dan jadwal shalat'),
                 ],
                 // Link eksternal: kolom "route" berisi URL lengkap (lihat menu-grid)
                 self::allowed($user, [

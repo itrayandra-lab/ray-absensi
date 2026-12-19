@@ -78,6 +78,17 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile/karyawan/ubah', [ProfileChangeController::class, 'updateEmployee'])->middleware('permission:profil.edit')->name('profile.employee.update');
     Route::get('/profile/keamanan', [ProfileController::class, 'security'])->middleware('permission:akun.setting')->name('profile.security');
     Route::post('/profile/lupa-password', [ProfileController::class, 'sendPasswordReset'])->middleware(['permission:akun.setting', 'throttle:3,1'])->name('profile.password-reset');
+    // Setiap fitur Muslim Daily punya URL sendiri; halamannya sama, tampilan dipilih lewat $view
+    Route::prefix('muslim-daily')->group(function () {
+        Route::get('/', fn () => view('muslim.index', ['view' => 'home', 'surah' => null]))->name('muslim.index');
+        Route::get('/al-quran', fn () => view('muslim.index', ['view' => 'quran', 'surah' => null]))->name('muslim.quran');
+        Route::get('/al-quran/{surah}', fn (int $surah) => view('muslim.index', ['view' => 'surah', 'surah' => min(max($surah, 1), 114)]))->name('muslim.surah');
+        Route::get('/doa-harian', fn () => view('muslim.index', ['view' => 'doa', 'surah' => null]))->name('muslim.doa');
+        Route::get('/doa-harian/{grup}', fn (string $grup) => view('muslim.index', ['view' => 'doa', 'surah' => $grup]))->name('muslim.doa.grup');
+        Route::get('/murottal', fn () => view('muslim.index', ['view' => 'murottal', 'surah' => null]))->name('muslim.murottal');
+        Route::get('/bookmark', fn () => view('muslim.index', ['view' => 'bookmark', 'surah' => null]))->name('muslim.bookmark');
+        Route::get('/jadwal-shalat', fn () => view('muslim.index', ['view' => 'shalat', 'surah' => null]))->name('muslim.shalat');
+    });
     Route::get('/kontak', [KontakController::class, 'index'])->middleware('permission:kontak.view')->name('kontak.index');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });

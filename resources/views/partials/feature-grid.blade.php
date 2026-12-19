@@ -4,6 +4,7 @@
         ['riwayat.index', 'history', 'Riwayat Absensi', 'bg-sky-50 text-sky-600'],
         ['kalender.index', 'calendar', 'Kalender', 'bg-teal-50 text-teal-600', [], 'kalender.view'],
         ['pengajuan.index', 'inbox', 'Pengajuan', 'bg-amber-50 text-amber-600'],
+        ['muslim.index', 'mosque', 'Muslim Daily', 'bg-emerald-50 text-emerald-600'],
         // Link eksternal (URL), hanya untuk user yang punya izin rayacademy.view
         [\App\Support\AppMenu::RAYACADEMY_URL, 'brand/icon-rayacademy.png', 'RayAcademy', 'bg-emerald-50 text-emerald-600', [], 'rayacademy.view'],
         [\App\Support\AppMenu::ERP_URL, 'brand/favicon-lunaray.png', 'ERP', 'bg-indigo-50 text-indigo-600', [], 'erp.view'],
