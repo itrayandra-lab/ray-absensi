@@ -8,6 +8,7 @@
         // Link eksternal (URL), hanya untuk user yang punya izin rayacademy.view
         [\App\Support\AppMenu::RAYACADEMY_URL, 'brand/icon-rayacademy.png', 'RayAcademy', 'bg-emerald-50 text-emerald-600', [], 'rayacademy.view'],
         [\App\Support\AppMenu::ERP_URL, 'brand/favicon-lunaray.png', 'ERP', 'bg-indigo-50 text-indigo-600', [], 'erp.view'],
+        ['assessments.index', 'chart', 'Nilai Assessment', 'bg-violet-50 text-violet-600'],
     ];
     $features = array_values(array_filter($features, fn ($f) => ! isset($f[5]) || auth()->user()->can($f[5])));
 @endphp
@@ -16,17 +17,25 @@
     <div class="grid grid-cols-4 gap-x-2 gap-y-5 sm:max-w-xl">
         @foreach ($features as $f)
             @php [$route, $icon, $label, $tone] = $f; $params = $f[4] ?? []; @endphp
-            <a href="{{ str_starts_with($route, 'http') ? $route : route($route, $params) }}" class="group flex flex-col items-center gap-2 text-center">
-                <span class="grid h-14 w-14 place-items-center rounded-2xl transition group-active:scale-95 group-hover:shadow-md {{ $tone }}">
-                    @if (str_ends_with($icon, '.png'))<img src="{{ asset($icon) }}" alt="" class="h-7 w-7 rounded-md object-contain">@else<x-icon :name="$icon" class="h-7 w-7" />@endif
-                </span>
-                <span class="text-xs font-semibold leading-tight text-slate-700">{{ $label }}</span>
-            </a>
+            @if ($route)
+                <a href="{{ str_starts_with($route, 'http') ? $route : route($route, $params) }}" class="group flex flex-col items-center gap-2 text-center">
+                    <span class="grid h-14 w-14 place-items-center rounded-2xl transition group-active:scale-95 group-hover:shadow-md {{ $tone }}">
+                        @if (str_ends_with($icon, '.png'))<img src="{{ asset($icon) }}" alt="" class="h-7 w-7 rounded-md object-contain">@else<x-icon :name="$icon" class="h-7 w-7" />@endif
+                    </span>
+                    <span class="text-xs font-semibold leading-tight text-slate-700">{{ $label }}</span>
+                </a>
+            @else
+                {{-- Menu belum aktif: tampil saja, tidak bisa diklik --}}
+                <div class="flex flex-col items-center gap-2 text-center opacity-60" aria-disabled="true" title="Segera hadir">
+                    <span class="relative grid h-14 w-14 cursor-not-allowed place-items-center rounded-2xl {{ $tone }}">
+                        <x-icon :name="$icon" class="h-7 w-7" />
+                        <span class="absolute -right-2 -top-1 rounded-full bg-slate-400 px-1.5 py-px text-[9px] font-bold leading-tight text-white">Segera</span>
+                    </span>
+                    <span class="text-xs font-semibold leading-tight text-slate-500">{{ $label }}</span>
+                </div>
+            @endif
         @endforeach
-        <a href="#pengumuman" class="group flex flex-col items-center gap-2 text-center">
-            <span class="grid h-14 w-14 place-items-center rounded-2xl bg-teal-50 text-teal-600 transition group-active:scale-95 group-hover:shadow-md"><x-icon name="megaphone" class="h-7 w-7" /></span>
-            <span class="text-xs font-semibold leading-tight text-slate-700">Pengumuman</span>
-        </a>
+        {{-- Pengumuman disembunyikan dari grid utama (tetap 2 baris); ada di popup "Semua aplikasi" --}}
         <button type="button" @click="semua = true" class="group flex flex-col items-center gap-2 text-center">
             <span class="grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-600 transition group-active:scale-95 group-hover:shadow-md"><x-icon name="layers" class="h-7 w-7" /></span>
             <span class="text-xs font-semibold leading-tight text-slate-700">Semua aplikasi</span>
@@ -45,13 +54,27 @@
             <div class="grid grid-cols-4 gap-x-2 gap-y-5 sm:grid-cols-6">
                 @foreach ($features as $f)
                     @php [$route, $icon, $label, $tone] = $f; $params = $f[4] ?? []; @endphp
-                    <a href="{{ str_starts_with($route, 'http') ? $route : route($route, $params) }}" class="group flex flex-col items-center gap-2 text-center">
-                        <span class="grid h-14 w-14 place-items-center rounded-2xl transition group-hover:shadow-md {{ $tone }}">
-                            @if (str_ends_with($icon, '.png'))<img src="{{ asset($icon) }}" alt="" class="h-7 w-7 rounded-md object-contain">@else<x-icon :name="$icon" class="h-7 w-7" />@endif
-                        </span>
-                        <span class="text-xs font-semibold leading-tight text-slate-700">{{ $label }}</span>
-                    </a>
+                    @if ($route)
+                        <a href="{{ str_starts_with($route, 'http') ? $route : route($route, $params) }}" class="group flex flex-col items-center gap-2 text-center">
+                            <span class="grid h-14 w-14 place-items-center rounded-2xl transition group-hover:shadow-md {{ $tone }}">
+                                @if (str_ends_with($icon, '.png'))<img src="{{ asset($icon) }}" alt="" class="h-7 w-7 rounded-md object-contain">@else<x-icon :name="$icon" class="h-7 w-7" />@endif
+                            </span>
+                            <span class="text-xs font-semibold leading-tight text-slate-700">{{ $label }}</span>
+                        </a>
+                    @else
+                        <div class="flex flex-col items-center gap-2 text-center opacity-60" aria-disabled="true" title="Segera hadir">
+                            <span class="relative grid h-14 w-14 cursor-not-allowed place-items-center rounded-2xl {{ $tone }}">
+                                <x-icon :name="$icon" class="h-7 w-7" />
+                                <span class="absolute -right-2 -top-1 rounded-full bg-slate-400 px-1.5 py-px text-[9px] font-bold leading-tight text-white">Segera</span>
+                            </span>
+                            <span class="text-xs font-semibold leading-tight text-slate-500">{{ $label }}</span>
+                        </div>
+                    @endif
                 @endforeach
+                <a href="#pengumuman" @click="semua = false" class="group flex flex-col items-center gap-2 text-center">
+                    <span class="grid h-14 w-14 place-items-center rounded-2xl bg-teal-50 text-teal-600 transition group-hover:shadow-md"><x-icon name="megaphone" class="h-7 w-7" /></span>
+                    <span class="text-xs font-semibold leading-tight text-slate-700">Pengumuman</span>
+                </a>
             </div>
 
             @include('partials.menu-grid', ['groups' => $groups])

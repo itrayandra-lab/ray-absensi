@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\AnnouncementController;
+use App\Http\Controllers\Admin\AssessmentController as AdminAssessmentController;
+use App\Http\Controllers\AssessmentController;
 use App\Http\Controllers\PushTokenController;
 use App\Http\Controllers\KontakController;
 use App\Http\Controllers\ProfileChangeController;
@@ -56,6 +58,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/absen/foto/{jenis}', [AttendanceFlowController::class, 'photo'])->whereIn('jenis', ['check_in', 'check_out'])->name('absen.foto');
 
     // Pengajuan karyawan: koreksi absen, dinas, izin/cuti/sakit
+    // Nilai assessment milik sendiri (read-only, diisi manual oleh admin)
+    Route::get('/assessments', [AssessmentController::class, 'index'])->name('assessments.index');
+    Route::get('/assessments/{assessment}', [AssessmentController::class, 'show'])->name('assessments.show');
+
     Route::get('/pengajuan', [SubmissionController::class, 'index'])->name('pengajuan.index');
     Route::post('/pengajuan/koreksi', [SubmissionController::class, 'storeCorrection'])->name('pengajuan.correction');
     Route::get('/pengajuan/koreksi/{correction}', [SubmissionController::class, 'showCorrection'])->name('pengajuan.correction.show');
@@ -158,6 +164,14 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
         Route::post('announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
         Route::delete('announcements/{announcement}', [AnnouncementController::class, 'destroy'])->name('announcements.destroy');
     });
+
+    // Nilai assessment karyawan: input manual oleh admin, satu karyawan bisa banyak link/nilai
+    Route::get('assessments/import/template', [AdminAssessmentController::class, 'template'])->name('assessments.import.template')->middleware('permission:assessments.manage');
+    Route::get('assessments/import', [AdminAssessmentController::class, 'import'])->name('assessments.import')->middleware('permission:assessments.manage');
+    Route::post('assessments/import/preview', [AdminAssessmentController::class, 'preview'])->name('assessments.import.preview')->middleware('permission:assessments.manage');
+    Route::post('assessments/import', [AdminAssessmentController::class, 'storeImport'])->name('assessments.import.store')->middleware('permission:assessments.manage');
+    Route::resource('assessments', AdminAssessmentController::class)
+        ->except(['show'])->middleware('permission:assessments.manage');
 
     // Lokasi absen khusus (event): semua karyawan boleh absen di cabang tertentu pada rentang tanggal
     Route::middleware('permission:attendance.location_events')->group(function () {

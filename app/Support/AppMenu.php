@@ -34,6 +34,7 @@ class AppMenu
                     [self::ERP_URL, 'erp.view', 'brand/favicon-lunaray.png', 'indigo', 'ERP', 'Buka ERP Lunaray'],
                 ]),
                 [self::item('pengajuan.index', 'clipboard', 'amber', 'Pengajuan Saya', 'Pengajuan absen, dinas luar kota, izin, cuti, atau sakit')],
+                // Nilai Assessment karyawan hanya di grid Aplikasi Home (feature-grid), tidak di sidebar/menu-grid.
             );
         }
 
@@ -54,6 +55,7 @@ class AppMenu
                 ['admin.divisions.index', 'master.manage', 'users', 'sky', 'Divisi', 'Contoh: Produksi, Marketing, Keuangan'],
                 ['admin.holidays.index', 'holidays.manage', 'calendar', 'teal', 'Hari Libur', 'Libur nasional dan libur khusus cabang'],
                 ['admin.announcements.index', 'announcements.manage', 'clipboard', 'amber', 'Pengumuman', 'Tampil di Home semua karyawan'],
+                ['admin.assessments.index', 'assessments.manage', 'chart', 'violet', 'Nilai Assessment', 'Input manual nilai dan link assessment per karyawan'],
                 ['admin.branches.index', 'branches.manage', 'pin', 'violet', 'Cabang & Radius', 'Titik lokasi dan radius absen di peta'],
                 ['admin.location-events.index', 'attendance.location_events', 'pin', 'rose', 'Event', 'Semua karyawan boleh absen di satu cabang pada tanggal tertentu'],
                 ['admin.positions.index', 'master.manage', 'briefcase', 'rose', 'Jabatan', 'Contoh: Staf, Supervisor, Manajer'],

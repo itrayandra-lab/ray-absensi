@@ -42,7 +42,7 @@
                 <x-nav-item :href="route('admin.locks.index')" icon="lock" :active="request()->routeIs('admin.locks.*')">Kunci Absensi</x-nav-item>
             @endcan
 
-            @canany(['employees.manage', 'announcements.manage', 'attendance.location_events'])
+            @canany(['employees.manage', 'announcements.manage', 'assessments.manage', 'attendance.location_events'])
                 <div class="nav-section">Data</div>
             @endcanany
             @can('employees.manage')
@@ -50,6 +50,9 @@
             @endcan
             @can('announcements.manage')
                 <x-nav-item :href="route('admin.announcements.index')" icon="clipboard" :active="request()->routeIs('admin.announcements.*')">Pengumuman</x-nav-item>
+            @endcan
+            @can('assessments.manage')
+                <x-nav-item :href="route('admin.assessments.index')" icon="chart" :active="request()->routeIs('admin.assessments.*')">Nilai Assessment</x-nav-item>
             @endcan
             @can('attendance.location_events')
                 <x-nav-item :href="route('admin.location-events.index')" icon="pin" :active="request()->routeIs('admin.location-events.*')">Event</x-nav-item>

@@ -79,6 +79,11 @@ class Employee extends Model
         return $this->hasMany(Attendance::class);
     }
 
+    public function assessments(): HasMany
+    {
+        return $this->hasMany(Assessment::class);
+    }
+
     /** Cabang tempat karyawan boleh absen, diatur per karyawan di form karyawan. */
     public function permittedBranches(): BelongsToMany
     {
