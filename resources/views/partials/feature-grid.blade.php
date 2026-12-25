@@ -9,6 +9,7 @@
         [\App\Support\AppMenu::RAYACADEMY_URL, 'brand/icon-rayacademy.png', 'RayAcademy', 'bg-emerald-50 text-emerald-600', [], 'rayacademy.view'],
         [\App\Support\AppMenu::ERP_URL, 'brand/favicon-lunaray.png', 'ERP', 'bg-indigo-50 text-indigo-600', [], 'erp.view'],
         ['assessments.index', 'chart', 'Nilai Assessment', 'bg-violet-50 text-violet-600'],
+        ['kompensa.index', 'briefcase', 'Kompensa', 'bg-indigo-50 text-indigo-600'],
     ];
     $features = array_values(array_filter($features, fn ($f) => ! isset($f[5]) || auth()->user()->can($f[5])));
 @endphp
