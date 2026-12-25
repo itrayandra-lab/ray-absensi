@@ -74,6 +74,17 @@ class Employee extends Model
         return $this->belongsTo(Position::class);
     }
 
+    /** Karyawan di bawahnya: pemegang jabatan yang berada di bawah jabatan karyawan ini (bertingkat). */
+    public function subordinates(): Builder
+    {
+        return self::query()->whereIn('position_id', $this->position?->descendantIds() ?? [])->where('status', self::STATUS_ACTIVE);
+    }
+
+    public function worklogs(): HasMany
+    {
+        return $this->hasMany(Worklog::class);
+    }
+
     public function attendances(): HasMany
     {
         return $this->hasMany(Attendance::class);

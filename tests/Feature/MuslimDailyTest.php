@@ -19,7 +19,7 @@ class MuslimDailyTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        foreach (['al-quran', 'al-quran/94', 'doa-harian', 'doa-harian/doa-sehari-hari', 'murottal', 'bookmark', 'jadwal-shalat'] as $path) {
+        foreach (['quran', 'quran/94', 'daily-prayers', 'daily-prayers/doa-sehari-hari', 'recitation', 'bookmark', 'prayer-times'] as $path) {
             $this->get('/muslim-daily/'.$path)->assertOk();
         }
     }

@@ -42,7 +42,7 @@ class ProfileChangeTest extends TestCase
     {
         [$user, $employee] = $this->employeeUser();
 
-        $this->actingAs($user)->post('/profile/pribadi/ubah', ['phone' => '081222333444'])->assertRedirect(route('profile.personal'));
+        $this->actingAs($user)->post('/profile/personal/edit', ['phone' => '081222333444'])->assertRedirect(route('profile.personal'));
 
         $this->assertDatabaseHas('profile_change_requests', ['employee_id' => $employee->id, 'status' => 'pending']);
         $this->assertSame('081111111111', $employee->fresh()->phone);
@@ -62,8 +62,8 @@ class ProfileChangeTest extends TestCase
     {
         [$user] = $this->employeeUser();
 
-        $this->actingAs($user)->post('/profile/pribadi/ubah', ['phone' => '081200000001']);
-        $this->actingAs($user)->post('/profile/pribadi/ubah', ['phone' => '081200000002'])
+        $this->actingAs($user)->post('/profile/personal/edit', ['phone' => '081200000001']);
+        $this->actingAs($user)->post('/profile/personal/edit', ['phone' => '081200000002'])
             ->assertSessionHas('error');
 
         $this->assertSame(1, ProfileChangeRequest::count());
@@ -73,7 +73,7 @@ class ProfileChangeTest extends TestCase
     {
         [$user] = $this->employeeUser();
 
-        $this->actingAs($user)->post('/profile/pribadi/ubah', ['phone' => '081111111111'])
+        $this->actingAs($user)->post('/profile/personal/edit', ['phone' => '081111111111'])
             ->assertSessionHas('error', 'Tidak ada data yang berubah.');
 
         $this->assertSame(0, ProfileChangeRequest::count());
@@ -82,7 +82,7 @@ class ProfileChangeTest extends TestCase
     public function test_employee_cannot_approve_their_own_request(): void
     {
         [$user] = $this->employeeUser();
-        $this->actingAs($user)->post('/profile/pribadi/ubah', ['phone' => '081200000003']);
+        $this->actingAs($user)->post('/profile/personal/edit', ['phone' => '081200000003']);
 
         $this->actingAs($user)
             ->post(route('admin.profile-changes.approve', ProfileChangeRequest::first()))
@@ -92,7 +92,7 @@ class ProfileChangeTest extends TestCase
     public function test_approver_without_sensitive_permission_cannot_approve_sensitive_change(): void
     {
         [$user, $employee] = $this->employeeUser();
-        $this->actingAs($user)->post('/profile/identitas/ubah', ['nik' => '9999888877776666']);
+        $this->actingAs($user)->post('/profile/identity/edit', ['nik' => '9999888877776666']);
         $request = ProfileChangeRequest::first();
 
         $approver = $this->hrUser(['profil.approve']);
@@ -106,10 +106,10 @@ class ProfileChangeTest extends TestCase
     public function test_hr_list_hides_sensitive_values_without_permission(): void
     {
         [$user] = $this->employeeUser();
-        $this->actingAs($user)->post('/profile/identitas/ubah', ['nik' => '9999888877776666']);
+        $this->actingAs($user)->post('/profile/identity/edit', ['nik' => '9999888877776666']);
 
         $this->actingAs($this->hrUser(['profil.approve']))
-            ->get('/admin/perubahan-profil')
+            ->get('/admin/profile-changes')
             ->assertOk()
             ->assertDontSee('9999888877776666')
             ->assertSee('perlu izin');
@@ -118,9 +118,9 @@ class ProfileChangeTest extends TestCase
     public function test_profile_page_shows_pending_banner(): void
     {
         [$user] = $this->employeeUser();
-        $this->actingAs($user)->post('/profile/karyawan/ubah', ['join_date' => '2024-01-15']);
+        $this->actingAs($user)->post('/profile/employee/edit', ['join_date' => '2024-01-15']);
 
-        $this->actingAs($user)->get('/profile/karyawan')
+        $this->actingAs($user)->get('/profile/employee')
             ->assertOk()
             ->assertSee('menunggu persetujuan HR');
     }
@@ -129,7 +129,7 @@ class ProfileChangeTest extends TestCase
     {
         [$user, $employee] = $this->employeeUser();
 
-        $this->actingAs($user)->post('/profile/pribadi/ubah', [
+        $this->actingAs($user)->post('/profile/personal/edit', [
             'citizen_address' => 'Jl. Merdeka No. 1, Bandung',
             'residential_address' => 'Jl. Sudirman No. 2, Jakarta',
             'postal_code' => '40111',
@@ -145,7 +145,7 @@ class ProfileChangeTest extends TestCase
 
         // Relasi employee di objek user sudah ter-cache dari request sebelumnya, jadi muat ulang
         $user = $user->fresh();
-        $this->actingAs($user)->get('/profile/pribadi')
+        $this->actingAs($user)->get('/profile/personal')
             ->assertOk()
             ->assertSee('Jl. Sudirman No. 2, Jakarta')
             ->assertSee('40111');

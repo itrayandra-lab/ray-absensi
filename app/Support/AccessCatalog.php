@@ -53,6 +53,19 @@ class AccessCatalog
             'users.delete' => 'Hapus akun pengguna secara permanen',
             'users.link_employee' => 'Hubungkan atau putuskan akun pengguna dengan data karyawan',
             'roles.manage' => 'kelola role dan hak akses',
+            'workspace.worklog.view' => 'Jurnal Kerja: lihat daftar jurnal sendiri',
+            'workspace.worklog.detail' => 'Jurnal Kerja: buka detail jurnal',
+            'workspace.worklog.create' => 'Jurnal Kerja: isi jurnal baru',
+            'workspace.worklog.edit' => 'Jurnal Kerja: ubah jurnal yang sudah ada',
+            'workspace.worklog.delete' => 'Jurnal Kerja: hapus jurnal',
+            'workspace.task.view' => 'Tugas: lihat tugas saya dan tugas yang saya berikan',
+            'workspace.task.detail' => 'Tugas: buka detail tugas dan sub-tugasnya',
+            'workspace.task.create' => 'Tugas: beri tugas ke bawahan',
+            'workspace.task.edit' => 'Tugas: ubah status tugas yang diterima',
+            'workspace.task.delete' => 'Tugas: hapus tugas yang diberikan',
+            'workspace.monitor.view' => 'Admin: pantau Jurnal Kerja dan Tugas semua karyawan',
+            'workspace.monitor.detail' => 'Admin: buka detail jurnal dan tugas satu karyawan',
+            'workspace.organization.view' => 'Organisasi: lihat jabatan, atasan, dan bawahan sendiri',
         ];
     }
 

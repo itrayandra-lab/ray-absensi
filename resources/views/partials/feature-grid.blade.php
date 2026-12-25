@@ -5,11 +5,14 @@
         ['kalender.index', 'calendar', 'Kalender', 'bg-teal-50 text-teal-600', [], 'kalender.view'],
         ['pengajuan.index', 'inbox', 'Pengajuan', 'bg-amber-50 text-amber-600'],
         ['muslim.index', 'mosque', 'Muslim Daily', 'bg-emerald-50 text-emerald-600'],
+        ['workspace.worklog', 'clipboard', 'Jurnal Kerja', 'bg-indigo-50 text-indigo-600', [], 'workspace.worklog.view'],
+        ['workspace.tasks', 'inbox', 'Tugas', 'bg-amber-50 text-amber-600', [], 'workspace.task.view'],
+        ['workspace.organization', 'briefcase', 'Organisasi', 'bg-violet-50 text-violet-600', [], 'workspace.organization.view'],
         // Link eksternal (URL), hanya untuk user yang punya izin rayacademy.view
         [\App\Support\AppMenu::RAYACADEMY_URL, 'brand/icon-rayacademy.png', 'RayAcademy', 'bg-emerald-50 text-emerald-600', [], 'rayacademy.view'],
         [\App\Support\AppMenu::ERP_URL, 'brand/favicon-lunaray.png', 'ERP', 'bg-indigo-50 text-indigo-600', [], 'erp.view'],
     ];
-    $features = array_values(array_filter($features, fn ($f) => ! isset($f[5]) || auth()->user()->can($f[5])));
+    $features = array_values(array_filter($features, fn ($f) => ! isset($f[5]) || collect(explode('|', $f[5]))->contains(fn ($p) => auth()->user()->can($p))));
 @endphp
 <section x-data="{ semua: false }" class="space-y-3">
     <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Aplikasi</h2>

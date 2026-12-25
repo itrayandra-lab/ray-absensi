@@ -31,6 +31,9 @@ class AppMenu
                 self::allowed($user, [
                     ['kalender.index', 'kalender.view', 'calendar', 'teal', 'Kalender', 'Kehadiran per hari dalam satu bulan'],
                     [self::RAYACADEMY_URL, 'rayacademy.view', 'brand/icon-rayacademy.png', 'emerald', 'RayAcademy', 'Buka RayAcademy'],
+                    ['workspace.worklog', 'workspace.worklog.view', 'clipboard', 'indigo', 'Jurnal Kerja', 'Aktivitas, hasil, dan kendala harian'],
+                    ['workspace.tasks', 'workspace.task.view', 'inbox', 'amber', 'Tugas', 'Tugas saya dan tugas untuk bawahan'],
+                    ['workspace.organization', 'workspace.organization.view', 'briefcase', 'violet', 'Organisasi', 'Jabatan, atasan, dan bawahan saya'],
                     [self::ERP_URL, 'erp.view', 'brand/favicon-lunaray.png', 'indigo', 'ERP', 'Buka ERP Lunaray'],
                 ]),
                 [self::item('pengajuan.index', 'clipboard', 'amber', 'Pengajuan Saya', 'Pengajuan absen, dinas luar kota, izin, cuti, atau sakit')],
@@ -45,6 +48,12 @@ class AppMenu
                 ['admin.logs.index', 'attendance.logs.view', 'clock', 'indigo', 'Log Absensi', 'Catatan absen semua karyawan, jam masuk dan pulang'],
                 ['admin.locks.index', 'attendance.lock', 'lock', 'rose', 'Kunci Absensi', 'Kunci data sebelum cut-off payroll'],
                 ['admin.reports.index', 'reports.view', 'chart', 'emerald', 'Rekap Bulanan', 'Rekap per karyawan dan export Excel'],
+            ]);
+
+            $groups['Pantau Ruang Kerja'] = self::allowed($user, [
+                ['admin.workspace.worklogs', 'workspace.monitor.view', 'clipboard', 'indigo', 'Pantau Jurnal Kerja', 'Jurnal semua karyawan dan yang belum mengisi'],
+                ['admin.workspace.tasks', 'workspace.monitor.view', 'inbox', 'amber', 'Pantau Tugas', 'Tugas semua karyawan beserta status dan tenggat'],
+                ['admin.workspace.organization', 'workspace.organization.view', 'building', 'violet', 'Bagan Organisasi', 'Jabatan, atasan, dan pemegang jabatan'],
             ]);
 
             $groups['Data & Pengaturan'] = self::allowed($user, [
