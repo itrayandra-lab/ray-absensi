@@ -42,8 +42,21 @@ class KompensaTest extends TestCase
             'employee_code' => '1803', 'name' => $user->name, 'email' => $user->email,
             'status' => 'Active', 'user_id' => $user->id,
         ]);
+        foreach (['payslip.view', 'loan.view', 'deduction.view'] as $p) {
+            \Spatie\Permission\Models\Permission::findOrCreate($p, 'web');
+            $user->givePermissionTo($p);
+        }
 
         return $user;
+    }
+
+    public function test_kompensa_pages_need_their_own_permission(): void
+    {
+        $user = User::factory()->create(['role' => User::ROLE_EMPLOYEE]);
+
+        foreach (['payslips.index', 'loans.index', 'deductions.index'] as $name) {
+            $this->actingAs($user)->get(route($name))->assertForbidden();
+        }
     }
 
     private function fakeTokenExchange(): void
@@ -157,7 +170,7 @@ class KompensaTest extends TestCase
             ->assertOk()
             ->assertSee('id="loans-list"', false)
             ->assertSee('statusLabel', false)
-            ->assertDontSee('/pinjaman/buat', false);
+            ->assertDontSee('/loans/buat', false);
         Http::assertNothingSent();
 
         // Request AJAX: balas JSON daftar pinjaman.

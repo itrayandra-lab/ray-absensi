@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Employee;
+use App\Models\User;
 use App\Models\WorkSchedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -124,5 +125,55 @@ class ImportAttendanceTest extends TestCase
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
 
         $this->artisan('import:attendance', ['path' => $path, '--dry-run' => true])->assertFailed();
+    }
+
+    public function test_reports_import_page_flow_and_template_matches_export(): void
+    {
+        $this->employee('A1');
+        $admin = User::factory()->create(['role' => User::ROLE_EMPLOYEE]);
+        \Spatie\Permission\Models\Permission::findOrCreate('admin.access', 'web');
+        foreach (['admin.access', 'reports.view', 'reports.import'] as $p) {
+            \Spatie\Permission\Models\Permission::findOrCreate($p, 'web');
+            $admin->givePermissionTo($p);
+        }
+
+        $this->actingAs($admin)->get(route('admin.reports.import.template'))->assertOk();
+
+        // Format export per karyawan (AttendanceDetailExport) harus bisa diimpor kembali
+        $day = ['date' => \Illuminate\Support\Carbon::parse('2026-12-01'), 'hours' => '08:00–17:00', 'label' => 'Hadir', 'in' => '08:00', 'out' => '17:00', 'ot_in' => null, 'ot_out' => null, 'leave_type' => null];
+        \Maatwebsite\Excel\Facades\Excel::store(new \App\Exports\AttendanceDetailExport(Employee::where('employee_code', 'A1')->first(), [$day]), 'tmp-export.xlsx', 'local');
+        $stored = \Illuminate\Support\Facades\Storage::disk('local')->path('tmp-export.xlsx');
+
+        $file = new \Illuminate\Http\UploadedFile($stored, 'export.xlsx', null, null, true);
+        $this->actingAs($admin)->post(route('admin.reports.import.preview'), ['file' => $file])->assertOk()->assertSee('Akan dibuat');
+        $this->assertSame(0, Attendance::count());
+
+        $this->actingAs($admin)->post(route('admin.reports.import.store'), ['confirm' => 1])->assertRedirect(route('admin.reports.index'));
+        $this->assertSame(1, Attendance::count());
+    }
+
+    public function test_fill_only_keeps_existing_values_and_fills_empty_ones(): void
+    {
+        $a = $this->employee('A1');
+        $make = fn (string $d, string $in, ?string $out) => Attendance::create([
+            'employee_id' => $a->id, 'branch_id' => $a->branch_id, 'work_date' => $d, 'check_in_at' => "{$d} {$in}",
+            'check_out_at' => $out ? "{$d} {$out}" : null, 'status' => 'on_time',
+        ]);
+        $make('2026-12-01', '08:00', '17:00');  // sudah lengkap -> tidak diubah walau Excel beda
+        $make('2026-12-02', '08:00', null);     // pulang kosong -> diisi dari Excel
+        $path = $this->file([
+            ['A1', 'Emp A1', '2026-12-01', '08:00', 'H', '08:30', '17:10'],
+            ['A1', 'Emp A1', '2026-12-02', '08:00', 'H', '07:55', '17:20'],
+            ['A1', 'Emp A1', '2026-12-03', '08:00', 'H', '08:00', '17:00'],   // hari belum ada -> dibuat
+        ]);
+
+        $r = app(\App\Services\AttendanceImportService::class)->run($path, false, [], true);
+
+        $this->assertSame([1, 1], [$r['to_import'], $r['to_update']]);
+        $d1 = Attendance::whereDate('work_date', '2026-12-01')->first();
+        $this->assertSame(['08:00', '17:00'], [$d1->check_in_at->format('H:i'), $d1->check_out_at->format('H:i')]);
+        $d2 = Attendance::whereDate('work_date', '2026-12-02')->first();
+        $this->assertSame(['08:00', '17:20'], [$d2->check_in_at->format('H:i'), $d2->check_out_at->format('H:i')]);
+        $this->assertDatabaseCount('attendances', 3);
     }
 }

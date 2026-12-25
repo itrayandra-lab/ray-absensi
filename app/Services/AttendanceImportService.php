@@ -23,8 +23,11 @@ class AttendanceImportService
     public const NOTE = 'Impor Mekari';
 
     /** @return array{total: int, to_import: int, imported: int, to_update: int, updated: int, unchanged: int, changes: list<array<string, string>>, skipped_no_checkin: array<string, int>, failed: list<array{row: int, employee: string, date: string, reason: string}>, dry_run: bool, from: ?string, to: ?string} */
-    /** @param array<string, string> $map Employee ID di Excel => employee_code di Humora, untuk ID yang berbeda */
-    public function run(string $path, bool $dryRun, array $map = []): array
+    /**
+     * @param array<string, string> $map Employee ID di Excel => employee_code di Humora, untuk ID yang berbeda
+     * @param bool $fillOnly true: data Humora yang sudah terisi tidak diubah, Excel hanya mengisi yang kosong (hari belum ada, jam masuk/pulang kosong)
+     */
+    public function run(string $path, bool $dryRun, array $map = [], bool $fillOnly = false): array
     {
         $rows = IOFactory::load($path)->getActiveSheet()->toArray(null, true, true, false);
         $header = array_map(fn ($h) => trim((string) $h), array_shift($rows));
@@ -104,7 +107,15 @@ class AttendanceImportService
 
             if ($current = $existing->get($key)) {
                 // Excel menang; kolom kosong di Excel mengikuti data Humora
-                $finalOut = $checkOut ?? $current->check_out_at;
+                if ($fillOnly) {
+                    if ($current->check_in_at) {
+                        $status = $current->status;
+                    }
+                    $checkIn = $current->check_in_at ?? $checkIn;
+                    $finalOut = $current->check_out_at ?? $checkOut;
+                } else {
+                    $finalOut = $checkOut ?? $current->check_out_at;
+                }
                 $new = ['check_in_at' => $checkIn, 'check_out_at' => $finalOut, 'status' => $status, 'flag_missing_checkout' => $finalOut === null];
                 // Excel hanya menyimpan menit, Humora menyimpan detik: bandingkan per menit supaya detik asli tidak hilang
                 $minute = fn (?Carbon $t) => $t?->format('Y-m-d H:i');

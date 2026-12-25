@@ -68,13 +68,17 @@ Route::middleware('auth')->group(function () {
     // Pengajuan karyawan: koreksi absen, dinas, izin/cuti/sakit
     // Kompensa (payroll): slip gaji, pinjaman, potongan rutin milik sendiri via backend token exchange.
     // Halaman hub /kompensa dihapus — menu langsung dari grid Aplikasi di dashboard.
-    Route::get('/slip-gaji', [PayslipController::class, 'index'])->name('payslips.index');
-    Route::get('/slip-gaji/{payslip}/pdf', [PayslipController::class, 'pdf'])->name('payslips.pdf');
-    Route::get('/slip-gaji/{payslip}', [PayslipController::class, 'show'])->name('payslips.show');
+    Route::middleware('permission:payslip.view')->group(function () {
+        Route::get('/payslips', [PayslipController::class, 'index'])->name('payslips.index');
+        Route::get('/payslips/{payslip}/pdf', [PayslipController::class, 'pdf'])->name('payslips.pdf');
+        Route::get('/payslips/{payslip}', [PayslipController::class, 'show'])->name('payslips.show');
+    });
     // Pinjaman Kompensa: view saja (read-only). Tidak ada create/cancel pengajuan dari Humora.
-    Route::get('/pinjaman', [LoanController::class, 'index'])->name('loans.index');
-    Route::get('/pinjaman/{loanRef}', [LoanController::class, 'show'])->where('loanRef', '^(?!buat$).+')->name('loans.show');
-    Route::get('/potongan-rutin', [RecurringDeductionController::class, 'index'])->name('deductions.index');
+    Route::middleware('permission:loan.view')->group(function () {
+        Route::get('/loans', [LoanController::class, 'index'])->name('loans.index');
+        Route::get('/loans/{loanRef}', [LoanController::class, 'show'])->where('loanRef', '^(?!buat$).+')->name('loans.show');
+    });
+    Route::get('/deductions', [RecurringDeductionController::class, 'index'])->middleware('permission:deduction.view')->name('deductions.index');
 
     // Nilai assessment milik sendiri (read-only, diisi manual oleh admin)
     Route::get('/assessments', [AssessmentController::class, 'index'])->name('assessments.index');
@@ -249,6 +253,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
     Route::middleware('permission:reports.export')->group(function () {
         Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');
     });
+    Route::middleware('permission:reports.import')->group(function () {
+        Route::get('reports/import/template', [ReportController::class, 'importTemplate'])->name('reports.import.template');
+        Route::get('reports/import', [ReportController::class, 'import'])->name('reports.import');
+        Route::post('reports/import/preview', [ReportController::class, 'importPreview'])->name('reports.import.preview');
+        Route::post('reports/import', [ReportController::class, 'importStore'])->name('reports.import.store');
+    });
     Route::middleware('permission:reports.detail')->group(function () {
         Route::get('reports/{employee}/detail', [ReportController::class, 'detail'])->name('reports.detail');
     });
@@ -294,6 +304,8 @@ foreach ([
     '/muslim-daily/doa-harian' => '/muslim-daily/daily-prayers', '/muslim-daily/doa-harian/{a}' => '/muslim-daily/daily-prayers/{a}',
     '/muslim-daily/murottal' => '/muslim-daily/recitation', '/muslim-daily/jadwal-shalat' => '/muslim-daily/prayer-times',
     '/admin/perubahan-profil' => '/admin/profile-changes', '/admin/pengajuan' => '/admin/requests',
+    '/slip-gaji' => '/payslips', '/slip-gaji/{a}' => '/payslips/{a}', '/slip-gaji/{a}/pdf' => '/payslips/{a}/pdf',
+    '/pinjaman' => '/loans', '/pinjaman/{a}' => '/loans/{a}', '/potongan-rutin' => '/deductions',
 ] as $old => $new) {
     $moved($old, $new);
 }
