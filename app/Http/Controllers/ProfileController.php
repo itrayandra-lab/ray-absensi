@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Employee;
 use App\Models\ProfileChangeRequest;
 use App\Models\User;
+use App\Services\KompensaClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -52,6 +53,9 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+
+        // Cabut employee access token Kompensa sesi ini sebelum akun dihapus
+        app(KompensaClient::class)->revokeSessionToken();
 
         Auth::logout();
 

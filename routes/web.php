@@ -3,6 +3,9 @@
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AssessmentController as AdminAssessmentController;
 use App\Http\Controllers\AssessmentController;
+use App\Http\Controllers\LoanController;
+use App\Http\Controllers\PayslipController;
+use App\Http\Controllers\RecurringDeductionController;
 use App\Http\Controllers\PushTokenController;
 use App\Http\Controllers\KontakController;
 use App\Http\Controllers\ProfileChangeController;
@@ -61,6 +64,17 @@ Route::middleware('auth')->group(function () {
     Route::post('/attendance/location/{jenis}', [AttendanceFlowController::class, 'verify'])->whereIn('jenis', ['check_in', 'check_out'])->name('absen.lokasi.verify');
     Route::get('/attendance/location-failed', [AttendanceFlowController::class, 'failed'])->name('absen.lokasi.gagal');
     Route::get('/attendance/photo/{jenis}', [AttendanceFlowController::class, 'photo'])->whereIn('jenis', ['check_in', 'check_out'])->name('absen.foto');
+
+    // Pengajuan karyawan: koreksi absen, dinas, izin/cuti/sakit
+    // Kompensa (payroll): slip gaji, pinjaman, potongan rutin milik sendiri via backend token exchange.
+    // Halaman hub /kompensa dihapus — menu langsung dari grid Aplikasi di dashboard.
+    Route::get('/slip-gaji', [PayslipController::class, 'index'])->name('payslips.index');
+    Route::get('/slip-gaji/{payslip}/pdf', [PayslipController::class, 'pdf'])->name('payslips.pdf');
+    Route::get('/slip-gaji/{payslip}', [PayslipController::class, 'show'])->name('payslips.show');
+    // Pinjaman Kompensa: view saja (read-only). Tidak ada create/cancel pengajuan dari Humora.
+    Route::get('/pinjaman', [LoanController::class, 'index'])->name('loans.index');
+    Route::get('/pinjaman/{loanRef}', [LoanController::class, 'show'])->where('loanRef', '^(?!buat$).+')->name('loans.show');
+    Route::get('/potongan-rutin', [RecurringDeductionController::class, 'index'])->name('deductions.index');
 
     // Nilai assessment milik sendiri (read-only, diisi manual oleh admin)
     Route::get('/assessments', [AssessmentController::class, 'index'])->name('assessments.index');

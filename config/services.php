@@ -35,6 +35,18 @@ return [
         ],
     ],
 
+    // Kompensa (payroll): assertion RS256 ditukar employee access token, lihat App\Services\KompensaClient.
+    // KOMPENSA_API_KEY & HUMORA_PRIVATE_KEY_* adalah secret: hanya di .env server, tidak masuk git.
+    'kompensa' => [
+        'base_url' => env('KOMPENSA_BASE_URL', 'https://kompensa-dev.rafsha.id'),
+        'api_key' => env('KOMPENSA_API_KEY'),
+        'assertion_issuer' => env('HUMORA_ASSERTION_ISSUER', 'https://humora.rayandra.com'),
+        'assertion_audience' => env('HUMORA_ASSERTION_AUDIENCE', 'kompensa-api'),
+        'assertion_key_id' => env('HUMORA_ASSERTION_KEY_ID', 'humora-assertion-1'),
+        'private_key_path' => env('HUMORA_PRIVATE_KEY_PATH'),
+        'private_key_passphrase' => env('HUMORA_PRIVATE_KEY_PASSPHRASE'),
+    ],
+
     'ssoraycorp' => [
         'issuer' => env('SSO_ISSUER', 'https://sso.rayandra.com'),
         'client_id' => env('SSO_CLIENT_ID'),

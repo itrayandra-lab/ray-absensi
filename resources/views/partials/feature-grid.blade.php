@@ -12,6 +12,9 @@
         ['workspace.tasks', 'inbox', 'Tugas', 'bg-amber-50 text-amber-600', [], 'workspace.task.view'],
         ['workspace.organization', 'briefcase', 'Organisasi', 'bg-violet-50 text-violet-600', [], 'workspace.organization.view'],
         ['assessments.index', 'chart', 'Nilai Assessment', 'bg-violet-50 text-violet-600'],
+        ['payslips.index', 'clipboard', 'Slip Gaji', 'bg-indigo-50 text-indigo-600'],
+        ['loans.index', 'inbox', 'Pinjaman', 'bg-emerald-50 text-emerald-600'],
+        ['deductions.index', 'chart', 'Potongan Rutin', 'bg-rose-50 text-rose-600'],
         // Terakhir: tidak masuk 6 slot grid Home, hanya di "Semua aplikasi"
         ['absen.show', 'clock', 'Absensi', 'bg-indigo-50 text-indigo-600'],
         ['kontak.index', 'users', 'Kontak', 'bg-sky-50 text-sky-600', [], 'kontak.view'],

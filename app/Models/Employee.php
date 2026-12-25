@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Karyawan. Identitas dikelola di sistem ini.
@@ -41,6 +43,34 @@ class Employee extends Model
             'bpjs_kesehatan' => 'encrypted',
             'bebas_lokasi' => 'boolean',
         ];
+    }
+
+    /**
+     * Field terenkripsi yang ciphertext-nya tidak bisa didekripsi dengan APP_KEY
+     * saat ini (mis. data impor dari lingkungan lain) dianggap kosong, bukan error 500.
+     * Nilai aslinya tetap utuh di database dan bisa dibaca lagi setelah APP_KEY dikembalikan.
+     */
+    public function getAttribute($key)
+    {
+        try {
+            return parent::getAttribute($key);
+        } catch (DecryptException) {
+            if (in_array($key, ['nik', 'npwp', 'bank_account', 'bpjs_ketenagakerjaan', 'bpjs_kesehatan'], true)) {
+                Log::warning('Data karyawan terenkripsi tidak bisa didekripsi (APP_KEY tidak cocok?)', [
+                    'employee_id' => $this->getAttributeValueOf('id'),
+                    'field' => $key,
+                ]);
+
+                return null;
+            }
+
+            throw new \RuntimeException("Gagal mendekripsi atribut {$key}.");
+        }
+    }
+
+    private function getAttributeValueOf(string $key): mixed
+    {
+        return $this->attributes[$key] ?? null;
     }
 
     public function company(): BelongsTo
