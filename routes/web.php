@@ -3,7 +3,6 @@
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AssessmentController as AdminAssessmentController;
 use App\Http\Controllers\AssessmentController;
-use App\Http\Controllers\KompensaHubController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\PayslipController;
 use App\Http\Controllers\RecurringDeductionController;
@@ -62,8 +61,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/absen/foto/{jenis}', [AttendanceFlowController::class, 'photo'])->whereIn('jenis', ['check_in', 'check_out'])->name('absen.foto');
 
     // Pengajuan karyawan: koreksi absen, dinas, izin/cuti/sakit
-    // Kompensa (payroll): slip gaji, pinjaman, potongan rutin milik sendiri via backend token exchange
-    Route::get('/kompensa', [KompensaHubController::class, 'index'])->name('kompensa.index');
+    // Kompensa (payroll): slip gaji, pinjaman, potongan rutin milik sendiri via backend token exchange.
+    // Halaman hub /kompensa dihapus — menu langsung dari grid Aplikasi di dashboard.
     Route::get('/slip-gaji', [PayslipController::class, 'index'])->name('payslips.index');
     Route::get('/slip-gaji/{payslip}/pdf', [PayslipController::class, 'pdf'])->name('payslips.pdf');
     Route::get('/slip-gaji/{payslip}', [PayslipController::class, 'show'])->name('payslips.show');

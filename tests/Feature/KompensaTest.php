@@ -99,7 +99,10 @@ class KompensaTest extends TestCase
         $this->actingAs($this->employeeUser())
             ->get(route('payslips.index'))
             ->assertOk()
-            ->assertSee('id="payslips-list"', false);
+            ->assertSee('id="payslips-list"', false)
+            ->assertSee('id="period-btn"', false)
+            // Default periode = bulan ini.
+            ->assertSee(now()->format('Y-m'), false);
         Http::assertNothingSent();
 
         // Request AJAX dari halaman: exchange token lalu panggil endpoint personal, balas JSON.

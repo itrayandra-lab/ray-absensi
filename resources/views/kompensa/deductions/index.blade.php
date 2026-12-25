@@ -5,7 +5,6 @@
 
     <div class="mx-auto max-w-2xl space-y-4 pb-6">
         @include('admin.partials.flash')
-        <a href="{{ route('kompensa.index') }}" class="btn-secondary btn-sm inline-flex">&larr; Kembali ke Kompensa</a>
         {{-- Lazy-load: halaman dibuka dulu, data potongan diambil via AJAX (lihat script di bawah). --}}
         <div id="deductions-list"></div>
     </div>

@@ -5,7 +5,6 @@
 
     <div class="mx-auto max-w-2xl space-y-4 pb-6">
         @include('admin.partials.flash')
-        <a href="{{ route('kompensa.index') }}" class="btn-secondary btn-sm inline-flex">&larr; Kembali ke Kompensa</a>
         {{-- Lazy-load: halaman dibuka dulu, data pinjaman diambil via AJAX (lihat script di bawah). View saja, tidak ada pengajuan dari sini. --}}
         <div id="loans-list"></div>
     </div>

@@ -17,14 +17,15 @@ class PayslipController extends Controller
         $request->validate(['period' => ['nullable', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/']]);
 
         // Muat halaman biasa dulu (shell); data diambil terpisah via AJAX supaya loading tidak memblokir halaman.
+        // Periode selalu per bulan; default = bulan ini (halaman biasa maupun AJAX).
+        $period = $request->query('period') ?? now()->format('Y-m');
+
         if (! $request->ajax() && ! $request->expectsJson()) {
-            return view('kompensa.payslips.index', [
-                'period' => $request->query('period'),
-            ]);
+            return view('kompensa.payslips.index', ['period' => $period]);
         }
 
         try {
-            $data = $client->get('/api/me/payslips', array_filter(['period' => $request->query('period')]));
+            $data = $client->get('/api/me/payslips', ['period' => $period]);
         } catch (KompensaApiException $e) {
             return response()->json(['message' => $e->getMessage(), 'errorCode' => $e->errorCode, 'apiMessage' => $e->apiMessage, 'detail' => $e->detail], $e->status ?: 502);
         }
