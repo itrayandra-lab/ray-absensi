@@ -29,6 +29,7 @@ class AccessCatalog
             'attendance.lock' => 'Kunci data absensi sebelum cut-off payroll',
             'settings.cutoff' => 'Atur tanggal cut-off payroll',
             'announcements.manage' => 'Kelola pengumuman di Home',
+            'assessments.manage' => 'Kelola nilai assessment karyawan (input manual)',
             'submissions.review' => 'Setujui atau tolak pengajuan (pengajuan absen, dinas, izin/cuti/sakit)',
             'overtime.review' => 'Setujui atau tolak pengajuan lembur',
             'spl.view' => 'Lihat dan cetak Surat Perintah Lembur (SPL)',
@@ -75,7 +76,7 @@ class AccessCatalog
         $hr = [
             'admin.access', 'dashboard.view', 'employees.manage', 'employees.export', 'attendance.review', 'attendance.logs.view', 'attendance.logs.edit', 'attendance.logs.export', 'reports.detail',
             'submissions.review', 'overtime.review', 'reports.view', 'reports.export', 'spl.view', 'holidays.manage', 'master.manage',
-            'data.all_branches', 'users.manage', 'users.link_employee', 'attendance.lock', 'attendance.location_events', 'announcements.manage', 'settings.cutoff',
+            'data.all_branches', 'users.manage', 'users.link_employee', 'attendance.lock', 'attendance.location_events', 'announcements.manage', 'assessments.manage', 'settings.cutoff',
             'employees.sensitive',
         ];
 

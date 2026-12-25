@@ -52,6 +52,17 @@ class HomeRouteTest extends TestCase
         $this->get('/')->assertRedirect(route('login'));
     }
 
+    public function test_assessment_menu_is_shown_for_employee(): void
+    {
+        $employee = User::factory()->create(['role' => User::ROLE_EMPLOYEE]);
+        $this->enrolledEmployee($employee);
+
+        $this->actingAs($employee)->get(route('home'))
+            ->assertOk()
+            ->assertSee('Nilai Assessment')
+            ->assertSee(route('assessments.index'), false);
+    }
+
     public function test_bottom_nav_home_is_shown_for_employee(): void
     {
         $employee = User::factory()->create(['role' => User::ROLE_EMPLOYEE]);

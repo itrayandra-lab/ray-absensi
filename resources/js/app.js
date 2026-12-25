@@ -1,12 +1,43 @@
 import './bootstrap';
 import './push';
 import './live-announcements';
+// Urutan wajib (sesuai halaman resmi): jquery-global memasang window.jQuery, BARU clockpicker dievaluasi.
+import $ from './jquery-global';
+import '../vendor/clockpicker/jquery-clockpicker.js';
 
 import Alpine from 'alpinejs';
 
 window.Alpine = Alpine;
 
 Alpine.start();
+
+// ClockPicker dari zip resmi (weareoutman.github.io/clockpicker), file lokal di resources/vendor/clockpicker — tanpa CDN.
+// Penjaga anti-ganda memakai WeakSet, BUKAN atribut data-clockpicker: plugin memeriksa $(el).data('clockpicker')
+// dan mengira elemen sudah terinisialisasi bila atribut itu ada, sehingga clockpicker tidak pernah dipasang.
+const inited = new WeakSet();
+const initTimePickers = () => document.querySelectorAll('.time-picker').forEach((el) => {
+    if (inited.has(el)) return;
+    inited.add(el);
+    $(el).clockpicker({
+        placement: 'bottom',
+        align: 'left',
+        donetext: 'Selesai',
+        autoclose: true,
+        twelvehour: false, // 24 jam, dial 0-23 seperti contoh resmi
+    });
+    el.addEventListener('change', () => el.dispatchEvent(new Event('input', { bubbles: true })));
+    // Ketikan manual dibatasi format JJ:MM: hanya digit, jam maks 23, menit maks 59 (mis. "21212" -> "21:21").
+    el.addEventListener('input', () => {
+        let d = el.value.replace(/\D/g, '').slice(0, 4);
+        if (d.length > 0 && +d[0] > 2) d = '2' + d.slice(1);
+        if (d.length > 1) { const max = d[0] === '2' ? 3 : 9; if (+d[1] > max) d = d[0] + max + d.slice(2); }
+        if (d.length > 2 && +d[2] > 5) d = d.slice(0, 2) + '5' + d.slice(3);
+        const v = d.length > 2 ? d.slice(0, 2) + ':' + d.slice(2) : d;
+        if (v !== el.value) { el.value = v; el.setSelectionRange(v.length, v.length); }
+    });
+});
+document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', initTimePickers) : initTimePickers();
+new MutationObserver(initTimePickers).observe(document.documentElement, { childList: true, subtree: true });
 
 // Pesan validasi bawaan browser (HTML5) dalam bahasa Indonesia, apa pun bahasa Chrome pengguna.
 const pesanValidasi = (el) => {

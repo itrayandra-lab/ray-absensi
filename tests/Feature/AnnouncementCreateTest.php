@@ -81,4 +81,23 @@ class AnnouncementCreateTest extends TestCase
 
         $this->assertSame(0, Announcement::count());
     }
+
+    public function test_create_form_is_redisplayed_with_old_input_after_validation_error(): void
+    {
+        // expires_at sebelum publish_at -> redirect back withInput(). Form harus tampil lagi
+        // dengan nilai lama, bukan error "htmlspecialchars(): array given" dari time-input.
+        $this->actingAs($this->manager())->post(route('admin.announcements.store'), [
+            'title' => 'Rapat',
+            'body' => 'Isi.',
+            'publish_at' => '2026-12-25T08:30',
+            'expires_at' => '2026-12-24T09:15',
+        ])->assertSessionHasErrors('expires_at');
+
+        $this->get(route('admin.announcements.create'))
+            ->assertOk()
+            ->assertSee('2026-12-25', false)
+            ->assertSee('08:30', false)
+            ->assertSee('2026-12-24', false)
+            ->assertSee('09:15', false);
+    }
 }

@@ -1,3 +1,5 @@
+@import '../vendor/clockpicker/jquery-clockpicker.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -73,3 +75,5 @@
     .nav-item-active { @apply bg-indigo-50 text-indigo-700 hover:bg-indigo-50 hover:text-indigo-700; }
     .nav-section { @apply px-3 pt-5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400; }
 }
+
+
