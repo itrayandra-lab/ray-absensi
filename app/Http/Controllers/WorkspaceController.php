@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Employee;
 use App\Models\Task;
+use App\Models\LeaveRequest;
 use App\Models\Worklog;
+use App\Services\AttendanceDetailService;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,13 +21,51 @@ class WorkspaceController extends Controller
         return $request->user()->employee ?? abort(403, 'Akun belum terhubung ke data karyawan.');
     }
 
-    public function worklog(Request $request): View
+    /** Kalender Jurnal Kerja per periode absen (cut-off payroll): tanda per hari dan jurnal tanggal terpilih. */
+    public function worklog(Request $request, AttendanceDetailService $detail): View
     {
         $me = $this->me($request);
+        $today = today();
+        $current = AttendanceDetailService::periodLabel($today);
+        $label = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('period'))
+            ? Carbon::createFromFormat('Y-m', $request->query('period'))->startOfMonth()
+            : $current;
+        $label = $label->gt($current) ? $current : $label; // periode depan belum ada isinya
+        [$start, $end] = AttendanceDetailService::period($label);
+
+        $rows = collect($detail->build($me, $start, 'semua', $end)['days'])->keyBy(fn ($d) => $d['date']->toDateString());
+        $logs = $me->worklogs()->whereDate('work_date', '>=', $start->toDateString())->whereDate('work_date', '<=', $end->toDateString())
+            ->get()->keyBy(fn ($l) => $l->work_date->toDateString());
+
+        // done: sudah diisi, leave: cuti/sakit disetujui, off: libur, empty: belum diisi, null: belum waktunya (tidak aktif)
+        $cells = [];
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            $key = $d->toDateString();
+            $row = $rows->get($key);
+            $cells[$key] = [
+                'date' => $d->copy(),
+                'marker' => match (true) {
+                    $d->gt($today) => null,
+                    $logs->has($key) => 'done',
+                    in_array($row['leave_type'] ?? null, ['cuti', 'sakit'], true) => 'leave',
+                    str_starts_with($row['kehadiran'] ?? '', 'Libur') => 'off',
+                    default => 'empty',
+                },
+            ];
+        }
+
+        $requested = (string) $request->query('date');
+        $selected = isset($cells[$requested]) && $cells[$requested]['marker'] !== null
+            ? $requested
+            : (isset($cells[$today->toDateString()]) ? $today->toDateString() : ($end->lte($today) ? $end->toDateString() : $start->toDateString()));
 
         return view('workspace.worklog', [
-            'logs' => $me->hasMany(Worklog::class)->latest('work_date')->paginate(15),
-            'today' => $me->hasMany(Worklog::class)->whereDate('work_date', today())->first(),
+            'label' => $label, 'start' => $start, 'end' => $end,
+            'prev' => $label->copy()->subMonthNoOverflow()->format('Y-m'),
+            'next' => $label->lt($current) ? $label->copy()->addMonthNoOverflow()->format('Y-m') : null,
+            'cells' => $cells, 'selected' => $selected, 'today' => $today,
+            'log' => $logs->get($selected), 'day' => $rows->get($selected),
+            'marker' => $cells[$selected]['marker'],
         ]);
     }
 
@@ -38,12 +79,16 @@ class WorkspaceController extends Controller
             'issue' => ['nullable', 'string', 'max:3000'],
             'notes' => ['nullable', 'string', 'max:3000'],
         ]);
+        $onLeave = LeaveRequest::where('employee_id', $me->id)->where('status', 'approved')->whereIn('type', ['cuti', 'sakit'])
+            ->whereDate('start_date', '<=', $data['work_date'])->whereDate('end_date', '>=', $data['work_date'])->exists();
+        abort_if($onLeave, 422, 'Tanggal ini cuti atau sakit, jurnal tidak perlu diisi.');
+
         // Satu jurnal per hari: tanggal yang sama memperbarui isinya, jadi butuh izin edit, bukan create
         $log = Worklog::where('employee_id', $me->id)->whereDate('work_date', $data['work_date'])->first();
         abort_unless($request->user()->can($log ? 'workspace.worklog.edit' : 'workspace.worklog.create'), 403);
         ($log ?? new Worklog(['employee_id' => $me->id]))->fill($data)->save();
 
-        return back()->with('status', 'Jurnal kerja disimpan.');
+        return redirect()->route('workspace.worklog', ['period' => AttendanceDetailService::periodLabel(Carbon::parse($data['work_date']))->format('Y-m'), 'date' => $data['work_date']])->with('status', 'Jurnal kerja disimpan.');
     }
 
     public function showWorklog(Request $request, Worklog $worklog): View

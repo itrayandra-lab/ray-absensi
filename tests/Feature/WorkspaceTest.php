@@ -115,7 +115,9 @@ class WorkspaceTest extends TestCase
         [$user] = $this->person('Rina', Position::create(['name' => 'Staf']));
 
         // Fitur langsung di Home, tanpa menu perantara Ruang Kerja
-        $this->actingAs($user)->get('/')->assertOk()->assertSee('Jurnal Kerja')->assertSee('Tugas')->assertSee('Organisasi')->assertDontSee('Ruang Kerja');
+        $home = $this->actingAs($user)->get('/')->assertOk()->assertSee('Jurnal Kerja')->assertSee('Tugas')->assertDontSee('Ruang Kerja')->getContent();
+        // Organisasi hanya di popup "Semua aplikasi" (muncul sekali), bukan di grid utama Home
+        $this->assertSame(1, substr_count($home, route('workspace.organization')));
         $this->actingAs($user)->get('/workspace')->assertNotFound();
         $this->actingAs($user)->get('/workspace/worklogs')->assertOk()->assertSee('only light', false);
 
@@ -132,6 +134,46 @@ class WorkspaceTest extends TestCase
         $this->actingAs($user)->get('/absen/foto/check_in')->assertRedirect('/attendance/photo/check_in');
         $this->actingAs($user)->get('/pengajuan')->assertRedirect('/requests');
         $this->actingAs($user)->get('/muslim-daily/doa-harian/doa-sehari-hari')->assertRedirect('/muslim-daily/daily-prayers/doa-sehari-hari');
+    }
+
+    public function test_worklog_calendar_shows_period_markers_and_blocks_future_and_leave_days(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-23 10:00:00'); // Rabu; periode Desember = 26 Nov - 25 Des
+        [$user, $emp] = $this->person('Rina', Position::create(['name' => 'Staf']));
+        $emp->update(['work_schedule_id' => \App\Models\WorkSchedule::withDays(['name' => 'Kantor', 'late_tolerance_minutes' => 0], [1, 2, 3, 4, 5], '08:00', '17:00')->id]);
+        \App\Models\LeaveRequest::create(['employee_id' => $emp->id, 'type' => 'sakit', 'start_date' => '2026-12-21', 'end_date' => '2026-12-21', 'status' => 'approved']);
+        \App\Models\Worklog::create(['employee_id' => $emp->id, 'work_date' => '2026-12-22', 'activity' => 'Riset konten']);
+
+        $html = $this->actingAs($user)->get('/workspace/worklogs')->assertOk()->assertSee('26 Nov')->assertSee('25 Des 2026')->getContent();
+        $this->assertSame(1, substr_count($html, 'data-marker="done"'));    // 22 Des
+        $this->assertSame(1, substr_count($html, 'data-marker="leave"'));   // 21 Des sakit
+        $this->assertSame(2, substr_count($html, 'data-marker="future"'));  // 24 dan 25 Des belum waktunya
+        $this->assertGreaterThan(5, substr_count($html, 'data-marker="off"')); // akhir pekan
+        $this->assertStringContainsString('2026-12-23', $html);
+
+        // Tanggal terpilih menampilkan jurnal tersimpan; periode sebelumnya bisa dibuka
+        $this->actingAs($user)->get('/workspace/worklogs?date=2026-12-22')->assertSee('Riset konten')->assertSee('Sudah diisi');
+        $this->actingAs($user)->get('/workspace/worklogs?period=2026-11')->assertOk()->assertSee('26 Okt');
+
+        // Tidak bisa mengisi tanggal depan atau hari sakit; hari ini boleh dan bisa diedit
+        $this->actingAs($user)->post('/workspace/worklogs', ['work_date' => '2026-12-24', 'activity' => 'x'])->assertSessionHasErrors('work_date');
+        $this->actingAs($user)->post('/workspace/worklogs', ['work_date' => '2026-12-21', 'activity' => 'x'])->assertStatus(422);
+        $this->actingAs($user)->post('/workspace/worklogs', ['work_date' => '2026-12-23', 'activity' => 'Hari ini'])->assertRedirect();
+        $this->actingAs($user)->post('/workspace/worklogs', ['work_date' => '2026-12-22', 'activity' => 'Revisi'])->assertRedirect();
+        $this->assertSame('Revisi', \App\Models\Worklog::whereDate('work_date', '2026-12-22')->value('activity'));
+        \Illuminate\Support\Carbon::setTestNow();
+    }
+
+    public function test_external_apps_stay_on_home_grid_for_users_with_permission(): void
+    {
+        [$user] = $this->person('Rina', Position::create(['name' => 'Staf']));
+        $user->givePermissionTo(['rayacademy.view', 'erp.view']);
+        $user = User::find($user->id);
+
+        // Grid + popup = 2 kali; kalau tergeser ke popup hanya 1 kali
+        $home = $this->actingAs($user)->get('/')->assertOk()->getContent();
+        $this->assertSame(2, substr_count($home, \App\Support\AppMenu::RAYACADEMY_URL));
+        $this->assertSame(2, substr_count($home, \App\Support\AppMenu::ERP_URL));
     }
 
     public function test_position_cannot_be_its_own_ancestor(): void
