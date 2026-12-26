@@ -249,6 +249,25 @@ class AttendanceLockAndReminderTest extends TestCase
             ->assertDontSee('tanggal=2026-12-03&amp;tipe=check_out', false);
     }
 
+    public function test_history_marks_days_that_already_have_a_pending_correction(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-04 10:00:00', 'Asia/Jakarta'));
+        $employee = $this->employee();
+        Attendance::create([
+            'employee_id' => $employee->id, 'branch_id' => $this->branch->id, 'work_date' => '2026-12-03',
+            'check_in_at' => '2026-12-03 08:00:00', 'status' => Attendance::STATUS_ON_TIME, 'approval_status' => Attendance::APPROVAL_AUTO,
+        ]);
+        \App\Models\AttendanceCorrection::create([
+            'employee_id' => $employee->id, 'work_date' => '2026-12-03', 'type' => 'check_out', 'claimed_check_out' => '17:00',
+            'reason' => 'Lupa', 'status' => 'pending',
+        ]);
+
+        $this->actingAs($employee->user)->get(route('riwayat.index', ['month' => '2026-12']))
+            ->assertOk()
+            ->assertSee('Menunggu persetujuan')
+            ->assertDontSee('tanggal=2026-12-03&amp;tipe=check_out', false);
+    }
+
     public function test_pengajuan_form_is_prefilled_from_query(): void
     {
         $employee = $this->employee();

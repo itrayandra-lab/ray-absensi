@@ -77,7 +77,8 @@
                 <div><dt class="font-semibold text-slate-700 inline">Libur</dt> — hari libur atau bukan hari kerja sesuai jam kerja.</div>
                 <div><dt class="font-semibold text-rose-700 inline">Tidak Hadir</dt> — hari kerja tanpa jam masuk dan jam pulang, dan tanpa pengajuan.</div>
                 <div><dt class="font-semibold text-amber-700 inline">Belum absen</dt> — hari ini, belum ada absen.</div>
-                <div><dt class="font-semibold text-indigo-700 inline">Buat Pengajuan</dt> — absen hari itu belum lengkap; tombolnya membuka form pengajuan.</div>
+                <div><dt class="font-semibold text-indigo-700 inline">Buat Pengajuan</dt> — absen hari itu belum lengkap dan belum diajukan; tombolnya membuka form pengajuan.</div>
+                <div><dt class="font-semibold text-amber-700 inline">Menunggu persetujuan</dt> — pengajuan koreksi hari itu sudah dikirim.</div>
             </dl>
         </details>
 
@@ -105,16 +106,23 @@
                                         @if ($day['ketepatan'])
                                             <span class="text-sm {{ $day['ketepatan'] === 'Terlambat' ? 'font-semibold text-amber-600' : 'text-slate-600' }}">{{ $day['ketepatan'] }}</span>
                                         @endif
-                                        @if ($day['fixType'])
+                                        @if ($day['correction'] === 'pending')
+                                            <a href="{{ route('pengajuan.index') }}" class="ml-auto inline-flex items-center rounded-lg bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-700">Menunggu persetujuan</a>
+                                        @elseif ($day['fixType'])
                                             <a href="{{ route('pengajuan.index', ['jenis' => 'koreksi', 'tanggal' => $day['date']->toDateString(), 'tipe' => $day['fixType']]) }}"
                                                 class="ml-auto inline-flex items-center rounded-lg border border-indigo-200 px-3 py-1.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">Buat Pengajuan</a>
                                         @endif
                                     </div>
+                                    @if ($day['correction'] === 'rejected' && $day['fixType'])
+                                        <p class="mt-1.5 text-sm text-rose-600">Pengajuan sebelumnya ditolak, bisa diajukan lagi</p>
+                                    @endif
                                     @if ($day['pending'])
                                         <p class="mt-1.5 text-sm text-amber-600">Menunggu persetujuan</p>
                                     @endif
-                                    @if (! $day['hasPunch'] && $day['noPunch'])
-                                        <p class="mt-1.5 text-sm font-medium text-rose-600">Tidak ada jam masuk dan jam pulang</p>
+                                    @if (! $day['hasPunch'] && $day['noPunch'] && $day['correction'] === 'pending')
+                                        <p class="mt-1.5 text-sm text-slate-500">Koreksi sudah diajukan</p>
+                                    @elseif (! $day['hasPunch'] && $day['noPunch'])
+                                        <p class="mt-1.5 text-sm font-medium text-rose-600">Belum ada absen masuk dan pulang</p>
                                     @elseif (! $day['hasPunch'] && $day['hours'])
                                         <p class="mt-1.5 text-sm text-slate-500">Jadwal {{ $day['hours'] }}</p>
                                     @endif
