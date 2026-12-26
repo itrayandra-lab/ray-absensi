@@ -42,6 +42,17 @@
                 <x-nav-item :href="route('admin.locks.index')" icon="lock" :active="request()->routeIs('admin.locks.*')">Kunci Absensi</x-nav-item>
             @endcan
 
+            @canany(['workspace.monitor.view', 'workspace.organization.view'])
+                <div class="nav-section">Ruang Kerja</div>
+            @endcanany
+            @can('workspace.monitor.view')
+                <x-nav-item :href="route('admin.workspace.worklogs')" icon="clipboard" :active="request()->routeIs('admin.workspace.worklogs', 'admin.workspace.employee')">Pantau Jurnal Kerja</x-nav-item>
+                <x-nav-item :href="route('admin.workspace.tasks')" icon="inbox" :active="request()->routeIs('admin.workspace.tasks')">Pantau Tugas</x-nav-item>
+            @endcan
+            @can('workspace.organization.view')
+                <x-nav-item :href="route('admin.workspace.organization')" icon="building" :active="request()->routeIs('admin.workspace.organization')">Bagan Organisasi</x-nav-item>
+            @endcan
+
             @canany(['employees.manage', 'announcements.manage', 'assessments.manage', 'attendance.location_events'])
                 <div class="nav-section">Data</div>
             @endcanany

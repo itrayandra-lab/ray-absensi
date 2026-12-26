@@ -165,7 +165,7 @@
                             </div>
                         </dl>
                     @elseif ($selected['noPunch'])
-                        <p class="mt-3 text-sm font-medium text-rose-600">Tidak ada jam masuk dan jam pulang.</p>
+                        <p class="mt-3 text-sm font-medium text-rose-600">Belum ada absen masuk dan pulang.</p>
                     @elseif ($selected['hours'])
                         <p class="mt-3 text-sm text-slate-500">Jadwal {{ $selected['hours'] }}</p>
                     @endif

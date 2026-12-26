@@ -160,7 +160,7 @@ class SubmissionFlowTest extends TestCase
 
     public function test_recap_excludes_holiday_and_counts_trip_and_leave_instead_of_alpha(): void
     {
-        // Rekap November 2026, hari ini 2 Desember. Senin–Jumat = 21 hari.
+        // Rekap periode November 2026 (26 Okt–25 Nov), hari ini 2 Desember. Senin–Jumat = 23 hari.
         Carbon::setTestNow(Carbon::parse('2026-12-02 10:00:00', 'Asia/Jakarta'));
         $employee = $this->employee();
 
@@ -176,9 +176,9 @@ class SubmissionFlowTest extends TestCase
 
         $row = collect(app(RecapService::class)->monthlyRecap('2026-11', $this->homeA->id))->firstWhere('employee_code', 'E001');
 
-        $this->assertSame(20, $row['work_days']); // 21 dikurangi 1 hari libur
+        $this->assertSame(22, $row['work_days']); // 23 dikurangi 1 hari libur
         $this->assertSame(2, $row['dinas']);
         $this->assertSame(1, $row['leave']);
-        $this->assertSame(17, $row['alpha']); // 20 - 2 dinas - 1 izin
+        $this->assertSame(19, $row['alpha']); // 22 - 2 dinas - 1 izin
     }
 }

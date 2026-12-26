@@ -24,11 +24,13 @@
                     <p class="text-sm text-slate-600">Nama role: <span class="font-mono font-medium">{{ $role->name }}</span></p>
                 @endif
 
-                <div>
+                <div x-data="{ q: '' }">
                     <p class="label">Hak akses</p>
+                    <input type="search" x-model="q" placeholder="Cari hak akses..." class="input mt-2" autocomplete="off">
                     <div class="mt-3 space-y-3">
                         @foreach ($permissions as $permission)
-                            <label class="flex items-start gap-3 text-sm">
+                            <label class="flex items-start gap-3 text-sm"
+                                x-show="!q || @js(strtolower($permission->name.' '.($descriptions[$permission->name] ?? ''))).includes(q.toLowerCase())">
                                 <input type="checkbox" name="permissions[]" value="{{ $permission->name }}"
                                     @checked(in_array($permission->name, old('permissions', $granted)))
                                     class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600">

@@ -11,6 +11,8 @@
                 <div>
                     <label class="label">Bulan</label>
                     <input type="month" name="month" value="{{ $month }}" class="input !w-auto">
+                    @php [$ps, $pe] = \App\Services\AttendanceDetailService::period(\Illuminate\Support\Carbon::createFromFormat('Y-m', $month)->startOfMonth()); @endphp
+                    <p class="hint mt-1">Periode absen {{ $ps->translatedFormat('j M') }} – {{ $pe->translatedFormat('j M Y') }}</p>
                 </div>
                 @if ($branches->isNotEmpty())
                     <div>
@@ -29,6 +31,9 @@
                 </div>
                 <a href="{{ route('admin.reports.export', ['month' => $month, 'branch_id' => $branchId]) }}"
                     class="btn-success">Export Excel</a>
+                @can('reports.import')
+                    <a href="{{ route('admin.reports.import') }}" class="btn-secondary">Import</a>
+                @endcan
             </form>
 
             <div class="card overflow-x-auto">
@@ -39,7 +44,7 @@
                             <th>Perusahaan & cabang</th>
                             <th>Divisi, jabatan & jam kerja</th>
                             <th>Kehadiran</th>
-                            @canany(['reports.export', 'reports.detail'])
+                            @canany(['reports.export', 'reports.detail', 'reports.import'])
                                 <th>Aksi</th>
                             @endcanany
                         </tr>
@@ -63,21 +68,32 @@
                                     <div>Hadir <span class="font-semibold">{{ $r['present'] }}</span> dari {{ $r['work_days'] }} hari</div>
                                     <div class="text-xs text-slate-500">Tepat waktu {{ $r['on_time'] }} · Terlambat {{ $r['late'] }} · Dinas {{ $r['dinas'] }} · Izin & Cuti {{ $r['leave'] }}</div>
                                 </td>
-                                @canany(['reports.export', 'reports.detail'])
-                                    <td class="whitespace-nowrap space-x-2">
-                                        @can('reports.detail')
-                                            <a href="{{ route('admin.reports.detail', ['employee' => $r['employee_id'], 'month' => $month]) }}"
-                                                class="btn-secondary !py-1 !text-xs">Detail</a>
-                                        @endcan
-                                        @can('reports.export')
-                                            <a href="{{ route('admin.reports.export', ['month' => $month, 'branch_id' => $branchId, 'employee_code' => $r['employee_code']]) }}"
-                                                class="btn-secondary !py-1 !text-xs">Export</a>
-                                        @endcan
+                                @canany(['reports.export', 'reports.detail', 'reports.import'])
+                                    <td class="whitespace-nowrap">
+                                        <x-dropdown align="right" width="48">
+                                            <x-slot name="trigger">
+                                                <button type="button" class="btn-secondary !px-3 !py-1.5 text-sm">
+                                                    Aksi
+                                                    <x-icon name="chevron" class="ms-1 inline h-3.5 w-3.5" />
+                                                </button>
+                                            </x-slot>
+                                            <x-slot name="content">
+                                                @can('reports.detail')
+                                                    <x-dropdown-link :href="route('admin.reports.detail', ['employee' => $r['employee_id'], 'month' => $month])">Detail</x-dropdown-link>
+                                                @endcan
+                                                @can('reports.export')
+                                                    <x-dropdown-link :href="route('admin.reports.export', ['month' => $month, 'branch_id' => $branchId, 'employee_code' => $r['employee_code']])">Export</x-dropdown-link>
+                                                @endcan
+                                                @can('reports.import')
+                                                    <x-dropdown-link :href="route('admin.reports.import')">Import</x-dropdown-link>
+                                                @endcan
+                                            </x-slot>
+                                        </x-dropdown>
                                     </td>
                                 @endcanany
                             </tr>
                         @empty
-                            <tr><td colspan="{{ auth()->user()->hasAnyPermission(['reports.export', 'reports.detail']) ? 5 : 4 }}" class="py-10 text-center text-slate-500">Belum ada karyawan.</td></tr>
+                            <tr><td colspan="{{ auth()->user()->hasAnyPermission(['reports.export', 'reports.detail', 'reports.import']) ? 5 : 4 }}" class="py-10 text-center text-slate-500">Belum ada karyawan.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

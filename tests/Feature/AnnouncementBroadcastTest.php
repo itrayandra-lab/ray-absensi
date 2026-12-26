@@ -61,7 +61,7 @@ class AnnouncementBroadcastTest extends TestCase
 
         $this->assertSame('Libur', $payload['title']);
         $this->assertSame('Kantor tutup.', $payload['excerpt']);
-        $this->assertStringEndsWith('/pengumuman/'.$announcement->id, $payload['url']);
+        $this->assertStringEndsWith('/announcements/'.$announcement->id, $payload['url']);
         $this->assertArrayNotHasKey('attachment_url', $payload);
         $this->assertSame('announcement.published', (new AnnouncementPublished($announcement))->broadcastAs());
     }

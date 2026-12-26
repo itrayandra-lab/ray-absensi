@@ -296,7 +296,7 @@
                     });
                 },
                 async run(fn) { this.loading = true; this.error = ''; try { await fn(); } catch (e) { this.error = 'Gagal memuat data. Periksa koneksi internet.'; } this.loading = false; },
-                slugs: { quran: 'al-quran', doa: 'doa-harian', murottal: 'murottal', bookmark: 'bookmark', shalat: 'jadwal-shalat' },
+                slugs: { quran: 'quran', doa: 'daily-prayers', murottal: 'recitation', bookmark: 'bookmark', shalat: 'prayer-times' },
                 go(v) { return this.show(v); },
                 openSurah(n) { return this.show('surah', n); },
                 back() { return this.show(this.view === 'surah' ? 'quran' : (this.view === 'doa' && this.grup ? 'doa' : 'home')); },

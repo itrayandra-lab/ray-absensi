@@ -10,6 +10,8 @@
             @endif
         @endauth
         <meta name="theme-color" content="#4f46e5">
+        {{-- Hanya mode terang: abaikan mode gelap browser atau sistem --}}
+        <meta name="color-scheme" content="only light">
 
         <title>{{ config('app.name', 'Humora') }}</title>
         <link rel="icon" type="image/png" href="{{ asset('brand/favicon.png') }}">

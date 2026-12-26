@@ -41,18 +41,18 @@ class ProfileTest extends TestCase
         ]);
 
         // NIK ada di halaman Identitas & Rekening, bukan Data Diri
-        $this->actingAs($user)->get('/profile/pribadi')
+        $this->actingAs($user)->get('/profile/personal')
             ->assertOk()
             ->assertDontSee('3214025103010006');
 
-        $this->actingAs($user)->get('/profile/identitas')
+        $this->actingAs($user)->get('/profile/identity')
             ->assertOk()
             ->assertSee('3214025103010006');
 
         // Akhir kontrak dan lokasi absen tidak lagi ditampilkan di halaman profil karyawan, meski punya izin
         $user->givePermissionTo(Permission::findOrCreate('employees.contract', 'web'));
 
-        $this->actingAs($user)->get('/profile/karyawan')
+        $this->actingAs($user)->get('/profile/employee')
             ->assertOk()
             ->assertDontSee('Akhir kontrak')
             ->assertDontSee('Lokasi absen');

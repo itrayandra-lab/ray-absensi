@@ -20,8 +20,8 @@ class RecapService
 {
     public function monthlyRecap(string $month, ?int $branchId = null): array
     {
-        $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
-        $end = $start->copy()->endOfMonth();
+        // $month = label periode payroll: cut-off 25 berarti Desember = 26 Nov sampai 25 Des
+        [$start, $end] = AttendanceDetailService::period(Carbon::createFromFormat('Y-m', $month)->startOfMonth());
         $today = now()->startOfDay();
         $lastCounted = $end->lt($today) ? $end : $today->copy()->subDay();
 

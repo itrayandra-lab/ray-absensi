@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Position;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PositionController extends Controller
@@ -28,7 +29,7 @@ class PositionController extends Controller
 
     public function create(): View
     {
-        return view('admin.masters.form', ['title' => 'Jabatan', 'item' => new Position(), 'routePrefix' => 'admin.positions']);
+        return view('admin.masters.form', ['title' => 'Jabatan', 'item' => new Position(), 'routePrefix' => 'admin.positions', 'parents' => $this->parents()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -40,7 +41,7 @@ class PositionController extends Controller
 
     public function edit(Position $position): View
     {
-        return view('admin.masters.form', ['title' => 'Jabatan', 'item' => $position, 'routePrefix' => 'admin.positions']);
+        return view('admin.masters.form', ['title' => 'Jabatan', 'item' => $position, 'routePrefix' => 'admin.positions', 'parents' => $this->parents($position)]);
     }
 
     public function update(Request $request, Position $position): RedirectResponse
@@ -64,6 +65,15 @@ class PositionController extends Controller
     {
         return $request->validate([
             'name' => ['required', 'string', 'max:100', 'unique:positions,name'.($item?->exists ? ','.$item->id : '')],
+            // Atasan tidak boleh jabatan itu sendiri atau jabatan di bawahnya (mencegah putaran)
+            'parent_id' => ['nullable', 'exists:positions,id', Rule::notIn($item?->exists ? [$item->id, ...$item->descendantIds()] : [])],
         ]);
+    }
+
+    private function parents(?Position $item = null)
+    {
+        $exclude = $item?->exists ? [$item->id, ...$item->descendantIds()] : [];
+
+        return Position::whereNotIn('id', $exclude)->orderBy('name')->get(['id', 'name']);
     }
 }

@@ -35,7 +35,7 @@ class AkunKontakTest extends TestCase
         [$viewer] = $this->employee('Budi Viewer');
         $this->employee('Siti Target');
 
-        $this->actingAs($viewer)->get('/kontak')
+        $this->actingAs($viewer)->get('/contacts')
             ->assertOk()
             ->assertSee('Siti Target')
             ->assertSee('081234567890')
@@ -49,7 +49,7 @@ class AkunKontakTest extends TestCase
         $user->syncRoles([]);
         $user->syncPermissions([]);
 
-        $this->actingAs($user)->get('/kontak')->assertForbidden();
+        $this->actingAs($user)->get('/contacts')->assertForbidden();
     }
 
     public function test_user_can_request_password_reset_for_own_email(): void

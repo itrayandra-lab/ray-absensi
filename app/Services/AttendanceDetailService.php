@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AppSetting;
 use App\Models\Attendance;
+use App\Models\AttendanceCorrection;
 use App\Models\AttendanceLock;
 use App\Models\BusinessTrip;
 use App\Models\Employee;
@@ -60,6 +61,13 @@ class AttendanceDetailService
             ->whereDate('work_date', '<=', $end->toDateString())
             ->get()
             ->keyBy(fn ($a) => $a->work_date->toDateString());
+
+        // Pengajuan koreksi terakhir per tanggal (pending/rejected), untuk membedakan tanggal yang sudah dan belum diajukan
+        $corrections = AttendanceCorrection::where('employee_id', $employee->id)->whereIn('status', ['pending', 'rejected'])
+            ->whereDate('work_date', '>=', $start->toDateString())
+            ->whereDate('work_date', '<=', $end->toDateString())
+            ->orderBy('id')->get()
+            ->keyBy(fn ($c) => $c->work_date->toDateString());
 
         $holidays = Holiday::whereDate('date', '>=', $start->toDateString())
             ->whereDate('date', '<=', $end->toDateString())
@@ -178,6 +186,7 @@ class AttendanceDetailService
 
             $row = [
                 'fixType' => $fixType,
+                'correction' => $corrections->get($d->toDateString())?->status,
                 'date' => $d->copy(),
                 'label' => $kehadiran,
                 'kehadiran' => $kehadiran,

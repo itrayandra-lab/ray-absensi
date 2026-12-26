@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Employee;
 use App\Services\AttendanceDetailService;
+use App\Services\AttendanceImportService;
 use App\Services\RecapService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -108,5 +109,62 @@ class ReportController extends Controller
     private function branchOptions(Request $request)
     {
         return $this->branchScope($request) ? collect() : Branch::orderBy('name')->get();
+    }
+
+    /** Template import = susunan kolom yang sama dengan Export per karyawan (Aksi > Export). */
+    public function importTemplate(): BinaryFileResponse
+    {
+        $example = [['date' => Carbon::parse('2026-12-01'), 'hours' => '08:00–17:00', 'label' => 'Hadir', 'in' => '08:00', 'out' => '17:00', 'ot_in' => null, 'ot_out' => null, 'leave_type' => null]];
+
+        return Excel::download(new AttendanceDetailExport(new Employee(['employee_code' => '1803', 'name' => 'Contoh Karyawan']), $example), 'template-import-absensi.xlsx');
+    }
+
+    public function import(): View
+    {
+        return view('admin.reports.import');
+    }
+
+    /** Langkah 1: file diunggah dan dianalisis (dry run), belum ada yang ditulis. */
+    public function importPreview(Request $request, AttendanceImportService $service): View|\Illuminate\Http\RedirectResponse
+    {
+        $data = $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:20480'],
+        ]);
+
+        $directory = storage_path('app/imports/previews');
+        if (! is_dir($directory)) {
+            mkdir($directory, 0775, true);
+        }
+        $path = $request->file('file')->move($directory, \Illuminate\Support\Str::uuid().'.'.$request->file('file')->getClientOriginalExtension())->getPathname();
+
+        try {
+            $report = $service->run($path, true, [], true);
+        } catch (\Throwable $e) {
+            @unlink($path);
+
+            return back()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        session(['attendance_import' => ['path' => $path, 'name' => $request->file('file')->getClientOriginalName()]]);
+
+        return view('admin.reports.import-preview', ['report' => $report, 'name' => $request->file('file')->getClientOriginalName()]);
+    }
+
+    /** Langkah 2: simpan file yang sudah di-preview, wajib centang konfirmasi. */
+    public function importStore(Request $request, AttendanceImportService $service): \Illuminate\Http\RedirectResponse
+    {
+        $request->validate(['confirm' => ['required', 'accepted']], ['confirm.accepted' => 'Centang dulu pernyataan bahwa data sudah benar sebelum import.']);
+
+        $pending = session('attendance_import');
+        if (! $pending || ! is_file($pending['path'])) {
+            return redirect()->route('admin.reports.import')->with('error', 'Preview tidak ditemukan atau sudah kedaluwarsa. Upload file lagi.');
+        }
+
+        $report = $service->run($pending['path'], false, [], true);
+        @unlink($pending['path']);
+        session()->forget('attendance_import');
+
+        return redirect()->route('admin.reports.index')
+            ->with('status', "Impor selesai: {$report['imported']} baru, {$report['updated']} diperbarui, {$report['unchanged']} sama, ".count($report['failed']).' gagal.');
     }
 }
