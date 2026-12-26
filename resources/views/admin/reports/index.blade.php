@@ -11,6 +11,8 @@
                 <div>
                     <label class="label">Bulan</label>
                     <input type="month" name="month" value="{{ $month }}" class="input !w-auto">
+                    @php [$ps, $pe] = \App\Services\AttendanceDetailService::period(\Illuminate\Support\Carbon::createFromFormat('Y-m', $month)->startOfMonth()); @endphp
+                    <p class="hint mt-1">Periode absen {{ $ps->translatedFormat('j M') }} – {{ $pe->translatedFormat('j M Y') }}</p>
                 </div>
                 @if ($branches->isNotEmpty())
                     <div>

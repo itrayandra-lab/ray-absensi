@@ -170,7 +170,7 @@ class AttendanceFlowTest extends TestCase
 
     public function test_recap_counts_work_days_and_alpha_from_template(): void
     {
-        // Hari ini 2026-12-02 (Rabu). Rekap November 2026: Sen–Jum pabrik.
+        // Hari ini 2026-12-02 (Rabu). Rekap periode November 2026 (26 Okt–25 Nov): Sen–Jum pabrik.
         Carbon::setTestNow(Carbon::parse('2026-12-02 10:00:00', 'Asia/Jakarta'));
         $employee = $this->employee($this->pabrik);
 
@@ -187,9 +187,9 @@ class AttendanceFlowTest extends TestCase
         $rows = app(RecapService::class)->monthlyRecap('2026-11', $this->branch->id);
         $row = collect($rows)->firstWhere('employee_code', 'E001');
 
-        // November 2026: 21 hari Sen–Jum (1–30 Nov). Semua sudah lewat karena hari ini 2 Des.
-        $this->assertSame(21, $row['work_days']);
+        // Periode 26 Okt–25 Nov 2026: 23 hari Sen–Jum. Semua sudah lewat karena hari ini 2 Des.
+        $this->assertSame(23, $row['work_days']);
         $this->assertSame(1, $row['present']);
-        $this->assertSame(20, $row['alpha']);
+        $this->assertSame(22, $row['alpha']);
     }
 }
