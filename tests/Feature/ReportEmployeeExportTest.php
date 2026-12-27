@@ -94,6 +94,105 @@ class ReportEmployeeExportTest extends TestCase
         $this->assertSame('Kantor A', $row[21]);
     }
 
+    public function test_outside_work_recap_shows_only_dinas_leave_and_overtime(): void
+    {
+        $active = $this->employee('E001');
+        $idle = $this->employee('E002');
+        $trip = \App\Models\BusinessTrip::create([
+            'employee_id' => $active->id, 'start_date' => '2026-12-27', 'end_date' => '2026-12-28',
+            'destination' => 'Bandung', 'reason' => 'Kunjungan klien', 'status' => 'approved',
+        ]);
+        \App\Models\LeaveRequest::create([
+            'employee_id' => $active->id, 'type' => 'cuti', 'start_date' => '2026-12-29', 'end_date' => '2026-12-29', 'status' => 'approved',
+        ]);
+        \App\Models\OvertimeRequest::create([
+            'employee_id' => $active->id, 'work_date' => '2026-12-30', 'start_time' => '17:00', 'end_time' => '20:00',
+            'hours' => 3, 'reason' => 'Selesai pekerjaan', 'status' => 'approved',
+        ]);
+        // Pengajuan yang belum disetujui tidak ikut terhitung
+        \App\Models\BusinessTrip::create([
+            'employee_id' => $idle->id, 'start_date' => '2026-12-27', 'end_date' => '2026-12-28',
+            'destination' => 'Jakarta', 'status' => 'pending',
+        ]);
+
+        $this->actingAs($this->admin(['reports.view', 'reports.detail']))
+            ->get(route('admin.reports.outside', ['month' => '2027-01']))
+            ->assertOk()
+            ->assertSee('Rekap Diluar Jam Kerja')
+            ->assertSee('Karyawan E001')
+            ->assertSee('2</span> hari', false)
+            ->assertSee('1 perjalanan dinas')
+            ->assertSee('Cuti 1')
+            ->assertSee('3</span> jam', false)
+            ->assertSee(route('admin.reports.submission', ['type' => 'trip', 'id' => $trip->id, 'month' => '2027-01']), false)
+            ->assertDontSee('Karyawan E002');
+
+        // Halaman baru detail pengajuan: data pengajuan + hari dinas + tautan ke detail absensi terfilter
+        $this->actingAs($this->admin(['reports.view', 'reports.detail']))
+            ->get(route('admin.reports.submission', ['type' => 'trip', 'id' => $trip->id]))
+            ->assertOk()
+            ->assertSee('Pengajuan Dinas')
+            ->assertSee('Bandung')
+            ->assertSee('Kunjungan klien')
+            ->assertSee('Disetujui')
+            ->assertSee('filter=dinas', false);
+    }
+
+    public function test_outside_export_permission_and_import_flow(): void
+    {
+        $employee = $this->employee('E001');
+        \App\Models\BusinessTrip::create([
+            'employee_id' => $employee->id, 'start_date' => '2026-12-27', 'end_date' => '2026-12-28',
+            'destination' => 'Bandung', 'status' => 'approved',
+        ]);
+
+        $this->actingAs($this->admin(['reports.view', 'reports.export']))
+            ->get(route('admin.reports.outside.export', ['month' => '2027-01']))
+            ->assertOk()
+            ->assertHeader('content-disposition', 'attachment; filename=rekap-diluar-jam-kerja-2027-01.xlsx');
+        $this->actingAs($this->admin(['reports.view']))
+            ->get(route('admin.reports.outside.export', ['month' => '2027-01']))
+            ->assertForbidden();
+
+        // Kolom Jenis pada template berupa dropdown Dinas/Cuti/Izin/Sakit/Lembur
+        \Maatwebsite\Excel\Facades\Excel::store(new \App\Exports\OutsideWorkImportTemplateExport, 'tmp-template-diluar.xlsx', 'local');
+        $validation = \PhpOffice\PhpSpreadsheet\IOFactory::load(\Illuminate\Support\Facades\Storage::disk('local')->path('tmp-template-diluar.xlsx'))
+            ->getActiveSheet()->getCell('C2')->getDataValidation();
+        $this->assertSame('list', $validation->getType());
+        $this->assertStringContainsString('Dinas', $validation->getFormula1());
+        \Illuminate\Support\Facades\Storage::disk('local')->delete('tmp-template-diluar.xlsx');
+
+        // Import: 1 dinas + 1 cuti + 1 lembur valid, 1 jenis tidak dikenal, 1 baris kosong
+        $sheet = ($book = new \PhpOffice\PhpSpreadsheet\Spreadsheet())->getActiveSheet();
+        $sheet->fromArray([(new \App\Exports\OutsideWorkImportTemplateExport)->headings()], null, 'A1');
+        $sheet->fromArray([
+            ['E001', 'Karyawan E001', 'Dinas', '2026-12-29', '2026-12-30', 'Jakarta', '', '', 'Audit'],
+            ['E001', 'Karyawan E001', 'Cuti', '2026-12-31', '2026-12-31', '', '', '', 'Istirahat'],
+            ['E001', 'Karyawan E001', 'Lembur', '2026-12-30', '2026-12-30', '', '17:00', '20:00', 'Selesai pekerjaan'],
+            ['E001', 'Karyawan E001', 'Libur', '2026-12-30', '', '', '', '', ''],
+            ['', '', '', '', '', '', '', '', ''],
+        ], null, 'A2');
+        $sheet->getStyle('A1:I10')->getNumberFormat()->setFormatCode('@');
+        $stored = tempnam(sys_get_temp_dir(), 'out').'.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($stored);
+
+        $admin = $this->admin(['reports.view', 'reports.import']);
+        $file = new \Illuminate\Http\UploadedFile($stored, 'diluar.xlsx', null, null, true);
+        $this->actingAs($admin)->get(route('admin.reports.outside-import'))->assertOk()->assertSee('template ini');
+        $this->actingAs($admin)->post(route('admin.reports.outside.import.preview'), ['file' => $file])
+            ->assertOk()->assertSee('Akan dibuat')->assertSee('Jenis tidak dikenali');
+        $this->assertSame(1, \App\Models\BusinessTrip::count()); // preview belum menulis (hanya trip dari fixture)
+
+        $this->actingAs($admin)->post(route('admin.reports.outside.import.store'), ['confirm' => 1])
+            ->assertRedirect(route('admin.reports.outside'));
+        $this->assertSame(2, \App\Models\BusinessTrip::count());
+        $this->assertSame(1, \App\Models\LeaveRequest::count());
+        $this->assertSame(1, \App\Models\OvertimeRequest::count());
+        $overtime = \App\Models\OvertimeRequest::first();
+        $this->assertSame('approved', $overtime->status);
+        $this->assertNotNull($overtime->spl_number);
+    }
+
     public function test_single_employee_export_returns_file_and_unknown_code_is_404(): void
     {
         $this->employee('E001');

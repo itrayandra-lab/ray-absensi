@@ -206,9 +206,21 @@ class AttendanceDetailService
                 'leave_type' => $leave?->type,
             ];
 
+            // Filter kartu ringkasan di halaman detail report: tiap key summary
+            // hanya menampilkan hari yang ikut terhitung ke angka kartu itu.
             $keep = match ($filter) {
                 'absen' => $hasPunch,
                 'tanpa' => $isNoPunch,
+                'hadir_kerja' => (bool) $record?->check_in_at && ! $offDay,
+                'hadir_libur' => (bool) $record?->check_in_at && $offDay,
+                'dinas' => $isDinas || (! $record?->check_in_at && $trip),
+                'izin' => ! $record?->check_in_at && $leave,
+                'terlambat' => (bool) $record?->check_in_at && $record->status === Attendance::STATUS_LATE,
+                'tepat' => (bool) $record?->check_in_at && ! $isDinas && $record->status !== Attendance::STATUS_LATE,
+                'tidak_pulang' => (bool) $record?->check_in_at && ! $record?->check_out_at && ! $d->isSameDay($today),
+                'libur' => $offDay,
+                'payroll' => $payroll > 0,
+                'lembur', 'lembur_jam' => $otHours > 0,
                 default => true,
             };
             if ($keep) {

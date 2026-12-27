@@ -25,9 +25,12 @@
         <div class="space-y-4">
             {{-- Pilih bulan --}}
             <div class="card flex items-center justify-between p-3">
-                <a href="{{ route('admin.reports.detail', ['employee' => $employee, 'month' => $prevMonth]) }}" class="btn-secondary !px-3 !py-2">‹ Sebelumnya</a>
+                <a href="{{ route('admin.reports.detail', array_filter(['employee' => $employee, 'month' => $prevMonth, 'filter' => ($filter ?? 'semua') !== 'semua' ? $filter : null])) }}" class="btn-secondary !px-3 !py-2">‹ Sebelumnya</a>
                 <form method="GET" action="{{ route('admin.reports.detail', $employee) }}" class="flex items-center gap-2">
                     <input type="hidden" name="month">
+                    @if (($filter ?? 'semua') !== 'semua')
+                        <input type="hidden" name="filter" value="{{ $filter }}">
+                    @endif
                     <select name="mo" class="input !w-auto !py-1.5" aria-label="Bulan"
                         onchange="this.form.month.value = this.form.yr.value + '-' + this.form.mo.value; this.form.submit();">
                         @foreach (range(1, 12) as $m)
@@ -41,7 +44,7 @@
                         @endforeach
                     </select>
                 </form>
-                <a href="{{ route('admin.reports.detail', ['employee' => $employee, 'month' => $nextMonth]) }}" class="btn-secondary !px-3 !py-2">Berikutnya ›</a>
+                <a href="{{ route('admin.reports.detail', array_filter(['employee' => $employee, 'month' => $nextMonth, 'filter' => ($filter ?? 'semua') !== 'semua' ? $filter : null])) }}" class="btn-secondary !px-3 !py-2">Berikutnya ›</a>
             </div>
             <p class="text-center text-xs text-slate-500">Periode {{ $periodStart->translatedFormat('d M Y') }} – {{ $periodEnd->translatedFormat('d M Y') }}</p>
 
@@ -53,15 +56,28 @@
                     'dinas' => ['Luar kota', 'text-sky-600'],
                     'izin' => ['Izin & sakit', 'text-violet-600'],
                     'terlambat' => ['Jumlah telat', 'text-amber-600'],
+                    'tepat' => ['Tepat waktu', 'text-teal-600'],
+                    'tanpa' => ['Tidak hadir', 'text-rose-600'],
+                    'tidak_pulang' => ['Tidak pulang', 'text-orange-600'],
+                    'libur' => ['Hari libur', 'text-slate-500'],
                     'payroll' => ['Hitungan payroll (×)', 'text-slate-900'],
                     'lembur_jam' => ['Total jam lembur', 'text-slate-900'],
                 ] as $key => [$label, $color])
-                    <div class="card p-4 text-center">
+                    @php $isActiveFilter = ($filter ?? 'semua') === $key; @endphp
+                    <a href="{{ route('admin.reports.detail', array_filter(['employee' => $employee, 'month' => $month->format('Y-m'), 'filter' => $isActiveFilter ? null : $key])) }}"
+                       title="{{ $isActiveFilter ? 'Klik untuk menampilkan semua hari' : 'Klik untuk hanya menampilkan hari: '.$label }}"
+                       class="card p-4 text-center transition hover:-translate-y-0.5 hover:shadow-md {{ $isActiveFilter ? 'ring-2 ring-indigo-500 bg-indigo-50/60' : '' }}">
                         <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $label }}</p>
                         <p class="mt-1 text-2xl font-bold tabular-nums {{ $color }}">{{ $key === 'lembur_jam' ? rtrim(rtrim(number_format($summary[$key], 2), '0'), '.') ?: '0' : $summary[$key] }}</p>
-                    </div>
+                    </a>
                 @endforeach
             </section>
+            @if (($filter ?? 'semua') !== 'semua')
+                <p class="text-center text-xs text-slate-500">
+                    Menampilkan hari terfilter saja.
+                    <a class="font-semibold text-indigo-600 hover:underline" href="{{ route('admin.reports.detail', ['employee' => $employee, 'month' => $month->format('Y-m')]) }}">Tampilkan semua hari</a>
+                </p>
+            @endif
 
             {{-- Detail per hari --}}
             <section class="card overflow-x-auto">

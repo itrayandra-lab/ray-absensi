@@ -49,6 +49,7 @@ class AppMenu
                 ['admin.logs.index', 'attendance.logs.view', 'clock', 'indigo', 'Log Absensi', 'Catatan absen semua karyawan, jam masuk dan pulang'],
                 ['admin.locks.index', 'attendance.lock', 'lock', 'rose', 'Kunci Absensi', 'Kunci data sebelum cut-off payroll'],
                 ['admin.reports.index', 'reports.view', 'chart', 'emerald', 'Rekap Bulanan', 'Rekap per karyawan dan export Excel'],
+                ['admin.reports.outside', 'reports.view', 'calendar', 'sky', 'Rekap Diluar Jam Kerja', 'Rekap dinas, izin/cuti/sakit, dan lembur per karyawan'],
             ]);
 
             $groups['Pantau Ruang Kerja'] = self::allowed($user, [

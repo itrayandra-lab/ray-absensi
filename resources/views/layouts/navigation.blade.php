@@ -37,6 +37,7 @@
             @endcan
             @can('reports.view')
                 <x-nav-item :href="route('admin.reports.index')" icon="chart" :active="request()->routeIs('admin.reports.index')">Rekap Bulanan</x-nav-item>
+                <x-nav-item :href="route('admin.reports.outside')" icon="calendar" :active="request()->routeIs('admin.reports.outside')">Rekap Diluar Jam Kerja</x-nav-item>
             @endcan
             @can('attendance.lock')
                 <x-nav-item :href="route('admin.locks.index')" icon="lock" :active="request()->routeIs('admin.locks.*')">Kunci Absensi</x-nav-item>

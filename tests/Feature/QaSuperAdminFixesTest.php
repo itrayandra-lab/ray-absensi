@@ -244,7 +244,7 @@ class QaSuperAdminFixesTest extends TestCase
 
         foreach ([
             'admin.pengajuan.index', 'admin.attendances.index', 'admin.logs.index', 'admin.locks.index',
-            'admin.reports.index', 'admin.employees.index', 'admin.announcements.index',
+            'admin.reports.index', 'admin.reports.outside', 'admin.employees.index', 'admin.announcements.index',
             'admin.location-events.index', 'admin.branches.index', 'admin.holidays.index', 'admin.users.index', 'admin.roles.index',
         ] as $name) {
             $this->assertStringContainsString(route($name), $sidebar, "Sidebar belum memuat {$name}");

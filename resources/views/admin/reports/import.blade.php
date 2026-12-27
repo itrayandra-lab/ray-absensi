@@ -11,7 +11,15 @@
 
         <form method="POST" action="{{ route('admin.reports.import.preview') }}" enctype="multipart/form-data" class="card space-y-5 p-5 sm:p-6">
             @csrf
-            <p class="text-sm text-slate-600"><a href="{{ route('admin.reports.import.template') }}" class="link">Download template</a> (susunan kolomnya sama dengan Export per karyawan; yang dibaca: Employee ID, Date, Schedule In, Check In, Check Out, Attendance Code). Upload export absensi Mekari (sheet "Export Attendance"). Data yang sudah terisi di Humora tidak diubah. Import hanya mengisi yang kosong: hari yang belum ada absensinya, serta jam masuk/pulang yang masih kosong. Anda akan melihat preview dulu sebelum data disimpan.</p>
+            <div class="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
+                <p>Isi absensi dengan <a href="{{ route('admin.reports.import.template') }}" class="link font-medium">template ini</a>, lalu upload filenya.</p>
+                <ul class="mt-2 list-disc space-y-1 pl-5">
+                    <li>Kolom bertanda <strong>*</strong> wajib diisi. Tanggal format <strong>YYYY-MM-DD</strong>, jam format <strong>HH:MM</strong>.</li>
+                    <li>Header Bahasa Inggris (export Mekari/Talenta) juga diterima.</li>
+                    <li>Hanya mengisi data yang masih kosong — data yang sudah ada tidak diubah.</li>
+                    <li>Baris yang tidak valid ditandai di preview; baris lain tetap diproses.</li>
+                </ul>
+            </div>
 
             <div>
                 <label class="label" for="file">File Excel</label>

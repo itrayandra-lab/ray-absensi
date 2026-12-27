@@ -113,4 +113,86 @@ class RecapService
             ];
         })->values()->all();
     }
+
+    /**
+     * Rekap di luar jam kerja per karyawan: total hari dinas, izin/cuti/sakit (per jenis),
+     * dan lembur yang disetujui dalam satu periode payroll. Hari dihitung kalender
+     * (terpotong periode), dan hanya karyawan yang punya aktivitas yang dikembalikan.
+     */
+    public function outsideWorkRecap(string $month, ?int $branchId = null): array
+    {
+        [$start, $end] = AttendanceDetailService::period(Carbon::createFromFormat('Y-m', $month)->startOfMonth());
+
+        $employees = Employee::with(['company', 'division', 'branch', 'workSchedule', 'position'])
+            ->whereNotNull('work_schedule_id')
+            ->get()
+            ->filter(fn ($e) => $e->isEnrolled() && (! $branchId || $e->allowedBranches()->contains('id', $branchId)))
+            ->sortBy(fn ($e) => $e->name)
+            ->values();
+
+        $trips = BusinessTrip::where('status', 'approved')
+            ->whereDate('start_date', '<=', $end->toDateString())
+            ->whereDate('end_date', '>=', $start->toDateString())
+            ->get()->groupBy('employee_id');
+        $leaves = LeaveRequest::where('status', 'approved')
+            ->whereDate('start_date', '<=', $end->toDateString())
+            ->whereDate('end_date', '>=', $start->toDateString())
+            ->get()->groupBy('employee_id');
+        $overtimes = OvertimeRequest::approvedBetween($start->toDateString(), $end->toDateString())
+            ->get()->groupBy('employee_id');
+
+        // Tanggal unik dalam periode yang dicakup rentang [from, to] (terpotong batas periode)
+        $coveredDates = function (Carbon $from, Carbon $to) use ($start, $end): array {
+            $dates = [];
+            for ($d = max($from->copy()->startOfDay(), $start->copy()); $d->lte(min($to->copy()->startOfDay(), $end)); $d->addDay()) {
+                $dates[] = $d->toDateString();
+            }
+
+            return $dates;
+        };
+
+        return $employees->map(function (Employee $employee) use ($trips, $leaves, $overtimes, $coveredDates) {
+            $employeeTrips = $trips->get($employee->id, collect());
+            $dinasDates = collect($employeeTrips)->flatMap(fn ($t) => $coveredDates($t->start_date, $t->end_date))->unique();
+
+            $employeeLeaves = $leaves->get($employee->id, collect());
+            $leaveDatesByType = collect(LeaveRequest::TYPES)->keys()->mapWithKeys(function (string $type) use ($employeeLeaves, $coveredDates) {
+                $dates = $employeeLeaves->where('type', $type)
+                    ->flatMap(fn ($l) => $coveredDates($l->start_date, $l->end_date))->unique();
+
+                return [$type.'_days' => $dates->count()];
+            });
+            $leaveDates = $employeeLeaves->flatMap(fn ($l) => $coveredDates($l->start_date, $l->end_date))->unique();
+
+            $employeeOvertimes = $overtimes->get($employee->id, collect());
+
+            return [
+                'employee_id' => $employee->id,
+                'employee_code' => $employee->employee_code,
+                'name' => $employee->name,
+                'company' => $employee->company_name ?? '-',
+                'branch' => $employee->homeBranch()?->name ?? '-',
+                'division' => $employee->division_name ?? '-',
+                'position' => $employee->position?->name ?? '-',
+                'schedule' => $employee->workSchedule?->name,
+                'dinas_days' => $dinasDates->count(),
+                'dinas_trips' => $employeeTrips->count(),
+                'leave_days' => $leaveDates->count(),
+                ...$leaveDatesByType->all(),
+                'overtime_count' => $employeeOvertimes->count(),
+                'overtime_hours' => round((float) $employeeOvertimes->sum('hours'), 2),
+                // Daftar pengajuan pada periode ini, untuk tautan ke halaman detail pengajuan
+                'trip_submissions' => $employeeTrips->map(fn ($t) => [
+                    'id' => $t->id, 'start_date' => $t->start_date->toDateString(), 'end_date' => $t->end_date->toDateString(), 'destination' => $t->destination,
+                ])->values()->all(),
+                'leave_submissions' => $employeeLeaves->map(fn ($l) => [
+                    'id' => $l->id, 'type' => $l->type, 'start_date' => $l->start_date->toDateString(), 'end_date' => $l->end_date->toDateString(),
+                ])->values()->all(),
+                'overtime_submissions' => $employeeOvertimes->map(fn ($o) => [
+                    'id' => $o->id, 'work_date' => $o->work_date->toDateString(), 'hours' => (float) $o->hours, 'spl_number' => $o->spl_number,
+                ])->values()->all(),
+            ];
+        })->filter(fn ($r) => $r['dinas_days'] > 0 || $r['leave_days'] > 0 || $r['overtime_count'] > 0)
+            ->values()->all();
+    }
 }

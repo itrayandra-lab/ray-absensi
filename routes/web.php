@@ -249,17 +249,24 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
     // Rekap
     Route::middleware('permission:reports.view')->group(function () {
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+        Route::get('reports/outside', [ReportController::class, 'outside'])->name('reports.outside');
     });
     Route::middleware('permission:reports.export')->group(function () {
         Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');
+        Route::get('reports/outside/export', [ReportController::class, 'outsideExport'])->name('reports.outside.export');
     });
     Route::middleware('permission:reports.import')->group(function () {
         Route::get('reports/import/template', [ReportController::class, 'importTemplate'])->name('reports.import.template');
         Route::get('reports/import', [ReportController::class, 'import'])->name('reports.import');
         Route::post('reports/import/preview', [ReportController::class, 'importPreview'])->name('reports.import.preview');
         Route::post('reports/import', [ReportController::class, 'importStore'])->name('reports.import.store');
+        Route::get('reports/outside/import/template', [ReportController::class, 'outsideImportTemplate'])->name('reports.outside.import.template');
+        Route::get('reports/outside/import', [ReportController::class, 'outsideImport'])->name('reports.outside-import');
+        Route::post('reports/outside/import/preview', [ReportController::class, 'outsideImportPreview'])->name('reports.outside.import.preview');
+        Route::post('reports/outside/import', [ReportController::class, 'outsideImportStore'])->name('reports.outside.import.store');
     });
     Route::middleware('permission:reports.detail')->group(function () {
+        Route::get('reports/submission/{type}/{id}', [ReportController::class, 'submission'])->name('reports.submission');
         Route::get('reports/{employee}/detail', [ReportController::class, 'detail'])->name('reports.detail');
     });
 

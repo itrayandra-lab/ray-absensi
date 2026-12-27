@@ -31,10 +31,21 @@ class AttendanceImportService
     {
         $rows = IOFactory::load($path)->getActiveSheet()->toArray(null, true, true, false);
         $header = array_map(fn ($h) => trim((string) $h), array_shift($rows));
+        // Header template Bahasa Indonesia diterjemahkan ke nama kolom internal (Inggris),
+        // supaya file template dan export Mekari/Talenta sama-sama bisa diimpor.
+        $aliases = [
+            'ID Karyawan*' => 'Employee ID*', 'Nama Lengkap' => 'Full Name', 'Tanggal*' => 'Date*',
+            'Kode Shift' => 'Shift Code', 'Label Shift' => 'Shift Label',
+            'Jadwal Masuk' => 'Schedule In', 'Jadwal Pulang' => 'Schedule Out',
+            'Kode Kehadiran' => 'Attendance Code', 'Jam Masuk' => 'Check In', 'Jam Pulang' => 'Check Out',
+            'Jam Mulai Lembur' => 'Overtime Check In', 'Jam Selesai Lembur' => 'Overtime Check Out',
+            'Lembur Sebelum Jadwal' => 'Overtime Before', 'Lembur Sesudah Jadwal' => 'Overtime After',
+        ];
+        $header = array_map(fn ($h) => $aliases[$h] ?? $h, $header);
         $col = fn (string $name) => array_search($name, $header, true);
         foreach (['Employee ID*', 'Date*', 'Schedule In', 'Check In', 'Check Out', 'Attendance Code'] as $required) {
             if ($col($required) === false) {
-                throw new \RuntimeException("Kolom '{$required}' tidak ada di file. Pastikan ini export attendance Mekari.");
+                throw new \RuntimeException("Kolom '{$required}' tidak ada di file. Gunakan template impor (header Bahasa Indonesia) atau export attendance Mekari.");
             }
         }
 
@@ -49,6 +60,12 @@ class AttendanceImportService
         $updates = [];
         $seen = [];
 
+        $val = function ($row, string $name) use ($col) {
+            $c = $col($name);
+
+            return $c === false ? '' : trim((string) ($row[$c] ?? ''));
+        };
+
         foreach ($rows as $i => $row) {
             $line = $i + 2; // baris di Excel (header = 1)
             $code = trim((string) $row[$col('Employee ID*')]);
@@ -58,6 +75,62 @@ class AttendanceImportService
             $fail = function (string $reason) use (&$report, $line, $code, $row, $header, $date) {
                 $report['failed'][] = ['row' => $line, 'employee' => $code.' '.($row[array_search('Full Name', $header, true)] ?? ''), 'date' => $date, 'reason' => $reason];
             };
+
+            // Baris kosong di Excel (mis. sisa baris format) dilewati tanpa dicatat gagal
+            $filled = array_map(fn ($v) => trim((string) $v), $row);
+            if (implode('', $filled) === '') {
+                continue;
+            }
+            if ($code === '') {
+                $fail('Employee ID* wajib diisi');
+                continue;
+            }
+            $normalizedDate = self::normalizeDate($date);
+            if ($normalizedDate === null) {
+                $fail("Date* tidak dikenali ('{$date}'), format wajib YYYY-MM-DD");
+                continue;
+            }
+            $date = $normalizedDate;
+
+            // Kolom jam pada baris template: kalau diisi, formatnya wajib HH:MM (24 jam)
+            $schedIn = $val($row, 'Schedule In');
+            $schedOut = $val($row, 'Schedule Out');
+            $otIn = $val($row, 'Overtime Check In');
+            $otOut = $val($row, 'Overtime Check Out');
+            $badTime = null;
+            foreach (['Schedule In' => $schedIn, 'Schedule Out' => $schedOut, 'Check In' => $in, 'Check Out' => $out, 'Overtime Check In' => $otIn, 'Overtime Check Out' => $otOut] as $name => $value) {
+                if ($value !== '' && self::normalizeTime($value) === null) {
+                    $badTime = "Kolom {$name} format jam tidak dikenali ('{$value}'), format wajib HH:MM";
+                    break;
+                }
+            }
+            if ($badTime) {
+                $fail($badTime);
+                continue;
+            }
+            if (($otIn === '') xor ($otOut === '')) {
+                $fail('Overtime Check In dan Overtime Check Out harus diisi berpasangan');
+                continue;
+            }
+            $badOvertime = null;
+            foreach (['Overtime Before', 'Overtime After'] as $name) {
+                $value = $val($row, $name);
+                if ($value !== '' && (! is_numeric(str_replace(',', '.', $value)) || (float) str_replace(',', '.', $value) < 0)) {
+                    $badOvertime = "Kolom {$name} harus angka >= 0 ('{$value}')";
+                    break;
+                }
+            }
+            if ($badOvertime) {
+                $fail($badOvertime);
+                continue;
+            }
+            if ($in !== '') {
+                $in = self::normalizeTime($in);
+            }
+            if ($out !== '') {
+                $out = self::normalizeTime($out);
+            }
+            $schedIn = $schedIn !== '' ? self::normalizeTime($schedIn) : '';
 
             if ($in === '') {
                 $kode = trim((string) $row[$col('Attendance Code')]);
@@ -73,10 +146,6 @@ class AttendanceImportService
             $employee = $employees->get($lookup($code));
             if (! $employee) {
                 $fail('Karyawan dengan Employee ID tersebut belum ada di sistem'.(isset($map[$code]) ? " (dipetakan ke {$map[$code]})" : ''));
-                continue;
-            }
-            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || ! preg_match('/^\d{1,2}:\d{2}$/', $in) || ($out !== '' && ! preg_match('/^\d{1,2}:\d{2}$/', $out))) {
-                $fail("Format tanggal/jam tidak dikenali (tanggal '{$date}', masuk '{$in}', pulang '{$out}')");
                 continue;
             }
             $branch = $employee->homeBranch();
@@ -96,7 +165,7 @@ class AttendanceImportService
             if ($checkOut && $checkOut->lt($checkIn)) {
                 $checkOut->addDay(); // shift malam melewati tengah malam
             }
-            $scheduleIn = trim((string) $row[$col('Schedule In')]);
+            $scheduleIn = $schedIn;
             $tolerance = $employee->workSchedule?->late_tolerance_minutes ?? 0;
             $late = preg_match('/^\d{1,2}:\d{2}$/', $scheduleIn) && $scheduleIn !== '00:00'
                 && $checkIn->gt(Carbon::parse("{$date} {$scheduleIn}")->addMinutes($tolerance));
@@ -157,5 +226,33 @@ class AttendanceImportService
         }
 
         return $report;
+    }
+
+    /** Tanggal baris template: YYYY-MM-DD (utama) atau DD/MM/YYYY. Return 'Y-m-d' atau null jika tidak valid. */
+    private static function normalizeDate(string $value): ?string
+    {
+        foreach (['Y-m-d', 'd/m/Y'] as $format) {
+            $parsed = \DateTimeImmutable::createFromFormat('!'.$format, $value);
+            if ($parsed !== false && $parsed->format($format) === $value) {
+                return $parsed->format('Y-m-d');
+            }
+            // DD/MM/YYYY dari Excel kadang tanpa nol di depan (1/12/2026)
+            if ($format === 'd/m/Y' && preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $value, $m) && checkdate((int) $m[2], (int) $m[1], (int) $m[3])) {
+                return sprintf('%04d-%02d-%02d', (int) $m[3], (int) $m[2], (int) $m[1]);
+            }
+        }
+
+        return null;
+    }
+
+    /** Jam baris template: HH:MM 24 jam (detik Excel H:i:s diterima, dipotong ke menit). Return 'HH:MM' atau null. */
+    private static function normalizeTime(string $value): ?string
+    {
+        if (! preg_match('/^(\d{1,2}):(\d{2})(?::\d{2})?$/', $value, $m)) {
+            return null;
+        }
+        [$h, $i] = [(int) $m[1], (int) $m[2]];
+
+        return ($h <= 23 && $i <= 59) ? sprintf('%02d:%02d', $h, $i) : null;
     }
 }

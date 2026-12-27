@@ -137,6 +137,7 @@ class ImportAttendanceTest extends TestCase
             $admin->givePermissionTo($p);
         }
 
+        $this->actingAs($admin)->get(route('admin.reports.import'))->assertOk()->assertSee('Isi absensi dengan');
         $this->actingAs($admin)->get(route('admin.reports.import.template'))->assertOk();
 
         // Format export per karyawan (AttendanceDetailExport) harus bisa diimpor kembali
@@ -150,6 +151,32 @@ class ImportAttendanceTest extends TestCase
 
         $this->actingAs($admin)->post(route('admin.reports.import.store'), ['confirm' => 1])->assertRedirect(route('admin.reports.index'));
         $this->assertSame(1, Attendance::count());
+    }
+
+    public function test_template_has_15_columns_and_import_validates_each_row(): void
+    {
+        $this->assertSame(
+            ['ID Karyawan*', 'Nama Lengkap', 'Tanggal*', 'Shift', 'Kode Shift', 'Label Shift', 'Jadwal Masuk', 'Jadwal Pulang', 'Kode Kehadiran', 'Jam Masuk', 'Jam Pulang', 'Jam Mulai Lembur', 'Jam Selesai Lembur', 'Lembur Sebelum Jadwal', 'Lembur Sesudah Jadwal'],
+            (new \App\Exports\AttendanceImportTemplateExport)->headings()
+        );
+
+        $a = $this->employee('A1');
+        $sheet = ($book = new Spreadsheet())->getActiveSheet();
+        $sheet->fromArray([(new \App\Exports\AttendanceImportTemplateExport)->headings()], null, 'A1');
+        $sheet->fromArray([
+            ['A1', 'Emp A1', '2026-12-01', 'Shift Kantor', 'KTR', 'Kantor', '08:00', '17:00', 'H', '08:00', '17:00', '17:00', '20:00', '0', '3'], // valid
+            ['A1', 'Emp A1', '2026-12-02', 'Shift Kantor', 'KTR', 'Kantor', '08:00', '17:00', 'H', '08:00', '17:00', '18.00', '', '0', '0'],   // OT tidak berpasangan + format jam OT rusak
+            ['A1', 'Emp A1', '32/13/2026', 'Shift Kantor', 'KTR', 'Kantor', '08:00', '17:00', 'H', '08:00', '17:00', '', '', '', ''],             // tanggal tidak valid
+            ['', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],                                                                          // baris kosong dilewati
+        ], null, 'A2');
+        $sheet->getStyle('A1:O10')->getNumberFormat()->setFormatCode('@');
+        $path = tempnam(sys_get_temp_dir(), 'att').'.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
+
+        $r = app(\App\Services\AttendanceImportService::class)->run($path, false, [], true);
+        $this->assertSame(1, $r['imported']);
+        $this->assertCount(2, $r['failed']); // baris OT rusak + baris tanggal rusak; baris kosong tidak gagal
+        $this->assertDatabaseHas('attendances', ['employee_id' => $a->id, 'work_date' => '2026-12-01']);
     }
 
     public function test_fill_only_keeps_existing_values_and_fills_empty_ones(): void
