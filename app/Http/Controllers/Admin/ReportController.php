@@ -106,7 +106,8 @@ class ReportController extends Controller
         // Filter dari kartu ringkasan yang diklik (nama key summary); default semua hari
         $filters = ['semua', 'absen', 'hadir_kerja', 'hadir_libur', 'dinas', 'izin', 'terlambat', 'tepat', 'tanpa', 'tidak_pulang', 'libur', 'payroll', 'lembur_jam'];
         $filter = in_array($request->query('filter'), $filters, true) ? $request->query('filter') : 'semua';
-        $result = $detail->build($employee, $periodStart, $filter, $periodEnd);
+        // Semua tanggal dalam periode ditampilkan, termasuk yang belum absen/masa depan
+        $result = $detail->build($employee, $periodStart, $filter, $periodEnd, includeFuture: true);
 
         return view('admin.reports.detail', [
             'employee' => $employee,

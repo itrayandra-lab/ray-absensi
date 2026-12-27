@@ -50,11 +50,13 @@ class AttendanceDetailService
     /**
      * @return array{days: list<array<string, mixed>>, summary: array<string, int|float>}
      */
-    public function build(Employee $employee, Carbon $start, string $filter, ?Carbon $end = null): array
+    public function build(Employee $employee, Carbon $start, string $filter, ?Carbon $end = null, bool $includeFuture = false): array
     {
         $end ??= $start->copy()->endOfMonth();
         $today = now()->startOfDay();
-        $last = $end->lt($today) ? $end : $today;
+        // Default: hanya sampai hari ini. $includeFuture (halaman detail report admin):
+        // tampilkan semua tanggal dalam periode, masa depan berlabel Belum absen dan tidak ikut ringkasan.
+        $last = $includeFuture ? $end : ($end->lt($today) ? $end : $today);
 
         $records = Attendance::where('employee_id', $employee->id)
             ->whereDate('work_date', '>=', $start->toDateString())
@@ -121,6 +123,7 @@ class AttendanceDetailService
                 (bool) $leave => [LeaveRequest::TYPES[$leave->type] ?? 'Izin', 'violet'],
                 ! $rule => ['Libur', 'slate'],
                 $d->isSameDay($today) => ['Belum absen', 'amber'],
+                $d->gt($today) => ['Belum absen', 'amber'],
                 default => ['Tidak Hadir', 'rose'],
             };
 
@@ -152,7 +155,7 @@ class AttendanceDetailService
                     $summary['tepat']++;
                 }
             }
-            if ($offDay) {
+            if ($offDay && ! $d->gt($today)) {
                 $summary['libur']++;
             }
             if ($record?->check_out_at && ! $record->check_in_at) {
@@ -163,21 +166,21 @@ class AttendanceDetailService
             }
             if ($isDinas) {
                 $summary['dinas']++;
-            } elseif (! $record?->check_in_at && $trip) {
+            } elseif (! $record?->check_in_at && $trip && ! $d->gt($today)) {
                 $summary['dinas']++;
-            } elseif (! $record?->check_in_at && $leave) {
+            } elseif (! $record?->check_in_at && $leave && ! $d->gt($today)) {
                 $summary['izin']++;
-            } elseif (! $record?->check_in_at && $rule && ! $holiday && ! $d->isSameDay($today)) {
+            } elseif (! $record?->check_in_at && $rule && ! $holiday && $d->lt($today)) {
                 $summary['tanpa']++;
             }
             $summary['payroll'] += $payroll;
             $summary['lembur_jam'] += $otHours;
 
-            $isNoPunch = ! $hasPunch && ! $holiday && ! $trip && ! $leave && $rule && ! $d->isSameDay($today);
+            $isNoPunch = ! $hasPunch && ! $holiday && ! $trip && ! $leave && $rule && $d->lt($today);
 
             // Tipe koreksi yang ditawarkan untuk hari yang lewat dan belum lengkap (masih dalam batas pengajuan, belum terkunci)
             $fixType = match (true) {
-                $d->isSameDay($today) || $d->lt($submissionMin) || AttendanceLock::blocks($d) => null,
+                $d->gte($today) || $d->lt($submissionMin) || AttendanceLock::blocks($d) => null,
                 $isNoPunch => 'both',
                 $hasPunch && ! $record->check_in_at => 'check_in',
                 $hasPunch && ! $record->check_out_at => 'check_out',

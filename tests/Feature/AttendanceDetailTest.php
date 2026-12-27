@@ -237,6 +237,33 @@ class AttendanceDetailTest extends TestCase
         ])->assertSessionHasErrors('work_date');
     }
 
+    public function test_detail_shows_all_dates_in_period_including_future(): void
+    {
+        $employee = $this->employee('E008');
+        $futureMonth = now()->addMonthNoOverflow()->format('Y-m');
+        [$periodStart, $periodEnd] = \App\Services\AttendanceDetailService::period(\Illuminate\Support\Carbon::createFromFormat('Y-m', $futureMonth)->startOfMonth());
+
+        // Halaman detail report menampilkan tanggal terakhir periode walau masih masa depan
+        $this->actingAs($this->admin(['reports.view', 'reports.detail']))
+            ->get(route('admin.reports.detail', ['employee' => $employee, 'month' => $futureMonth]))
+            ->assertOk()
+            ->assertSee($periodEnd->translatedFormat('d M Y'))
+            ->assertSee('Belum absen');
+
+        // Service: includeFuture menampilkan seluruh hari periode; masa depan tidak ikut ringkasan
+        $service = app(\App\Services\AttendanceDetailService::class);
+        $all = $service->build($employee, $periodStart, 'semua', $periodEnd, includeFuture: true);
+        $this->assertSame((int) $periodStart->diffInDays($periodEnd) + 1, count($all['days']));
+        $this->assertSame(0, $all['summary']['tanpa']);
+        $future = collect($all['days'])->firstWhere(fn ($d) => $d['date']->isSameDay($periodEnd));
+        $this->assertSame('Belum absen', $future['kehadiran']);
+        $this->assertFalse($future['noPunch']);
+
+        // Tanpa includeFuture (pemakai lain seperti riwayat/export) tetap berhenti di hari ini
+        $default = $service->build($employee, $periodStart, 'semua', $periodEnd);
+        $this->assertLessThan(count($all['days']), count($default['days']));
+    }
+
     public function test_edit_attendance_from_report_requires_logs_edit_permission(): void
     {
         $employee = $this->employee('E005');

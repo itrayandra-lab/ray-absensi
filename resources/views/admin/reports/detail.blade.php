@@ -125,8 +125,10 @@
                                     <td class="whitespace-nowrap">
                                         @if (! empty($day['attendance_id']))
                                             <a class="link font-medium" href="{{ route('admin.reports.attendance.edit', array_filter(['employee' => $employee, 'attendance' => $day['attendance_id'], 'month' => $month->format('Y-m'), 'filter' => ($filter ?? 'semua') !== 'semua' ? $filter : null])) }}">Edit</a>
-                                        @else
+                                        @elseif (! $day['date']->isFuture())
                                             <a class="inline-block rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100" title="Tambahkan absen manual untuk hari ini" href="{{ route('admin.reports.attendance.create', ['employee' => $employee, 'date' => $day['date']->toDateString(), 'month' => $month->format('Y-m')]) }}">Tambah</a>
+                                        @else
+                                            <span class="text-slate-400">–</span>
                                         @endif
                                     </td>
                                 @endcan
