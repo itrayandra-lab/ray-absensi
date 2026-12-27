@@ -188,6 +188,7 @@ class AttendanceDetailService
                 'fixType' => $fixType,
                 'correction' => $corrections->get($d->toDateString())?->status,
                 'date' => $d->copy(),
+                'attendance_id' => $record?->id,
                 'label' => $kehadiran,
                 'kehadiran' => $kehadiran,
                 'ketepatan' => $ketepatan,

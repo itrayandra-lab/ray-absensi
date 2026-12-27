@@ -15,6 +15,15 @@ Alpine.start();
 // Penjaga anti-ganda memakai WeakSet, BUKAN atribut data-clockpicker: plugin memeriksa $(el).data('clockpicker')
 // dan mengira elemen sudah terinisialisasi bila atribut itu ada, sehingga clockpicker tidak pernah dipasang.
 const inited = new WeakSet();
+// Popup jam selebar ~290px: bila input dekat tepi kanan layar, popup dibuka ke kiri (align right)
+// supaya tidak menabar keluar layar. Capture phase: jalan sebelum handler focus milik plugin.
+document.addEventListener('focusin', (e) => {
+    const el = e.target.closest?.('.time-picker');
+    const picker = el ? $(el).data('clockpicker') : null;
+    if (picker) {
+        picker.options.align = el.getBoundingClientRect().left + 300 > window.innerWidth ? 'right' : 'left';
+    }
+}, true);
 const initTimePickers = () => document.querySelectorAll('.time-picker').forEach((el) => {
     if (inited.has(el)) return;
     inited.add(el);
@@ -36,6 +45,19 @@ const initTimePickers = () => document.querySelectorAll('.time-picker').forEach(
         if (v !== el.value) { el.value = v; el.setSelectionRange(v.length, v.length); }
     });
 });
+// Jaring pengaman sinkronisasi datetime-input: saat form disubmit, nilai hidden input
+// selalu ditulis ulang dari tanggal + jam yang terlihat, apa pun state Alpine-nya
+// (mis. jam dipilih lewat dial ClockPicker yang hanya memicu event change).
+document.addEventListener('submit', (e) => {
+    e.target.querySelectorAll('.time-picker').forEach((tp) => {
+        const wrap = tp.closest('[x-data]');
+        const hidden = wrap?.querySelector('input[type="hidden"][name]');
+        const date = wrap?.querySelector('input[type="date"]');
+        if (hidden && date) {
+            hidden.value = date.value ? `${date.value}T${tp.value || '00:00'}` : '';
+        }
+    });
+}, true);
 document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', initTimePickers) : initTimePickers();
 new MutationObserver(initTimePickers).observe(document.documentElement, { childList: true, subtree: true });
 

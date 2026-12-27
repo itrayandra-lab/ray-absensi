@@ -23,6 +23,7 @@
 
     <div>
         <div class="space-y-4">
+            @include('admin.partials.flash')
             {{-- Pilih bulan --}}
             <div class="card flex items-center justify-between p-3">
                 <a href="{{ route('admin.reports.detail', array_filter(['employee' => $employee, 'month' => $prevMonth, 'filter' => ($filter ?? 'semua') !== 'semua' ? $filter : null])) }}" class="btn-secondary !px-3 !py-2">‹ Sebelumnya</a>
@@ -93,19 +94,23 @@
                             <th class="text-right">Payroll</th>
                             <th>Lembur</th>
                             <th>Jadwal</th>
+                            @can('attendance.logs.edit')
+                                <th>Aksi</th>
+                            @endcan
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($days as $day)
+                            @php $missingCheckout = ! empty($day['in']) && empty($day['out']) && ! $day['date']->isToday(); @endphp
                             <tr>
                                 <td class="whitespace-nowrap">{{ $day['date']->translatedFormat('D, d M Y') }}</td>
                                 <td>
-                                    <span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $tones[$day['tone']] ?? $tones['slate'] }}">{{ $day['kehadiran'] }}</span>
+                                    <span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $missingCheckout ? $tones['amber'] : ($tones[$day['tone']] ?? $tones['slate']) }}" @if ($missingCheckout) title="Tidak pulang: jam pulang belum tercatat" @endif>{{ $day['kehadiran'] }}</span>
                                 </td>
                                 <td class="whitespace-nowrap text-xs {{ $day['ketepatan'] === 'Terlambat' ? 'font-semibold text-amber-600' : 'text-slate-600' }}">{{ $day['ketepatan'] ?? '–' }}</td>
                                 <td class="tabular-nums">{{ $day['in'] ?? '–' }}</td>
-                                <td class="tabular-nums">{{ $day['out'] ?? '–' }}</td>
-                                <td class="text-right tabular-nums">{{ $day['duration'] !== null ? number_format($day['duration'], 2) : '–' }}</td>
+                                <td class="tabular-nums {{ $missingCheckout ? 'font-semibold text-amber-700' : '' }}">{{ $day['out'] ?? '–' }}</td>
+                                <td class="text-right tabular-nums {{ $missingCheckout ? 'text-amber-700' : '' }}">{{ $day['duration'] !== null ? number_format($day['duration'], 2) : '–' }}</td>
                                 <td class="text-right font-semibold tabular-nums">{{ $day['payroll'] ? $day['payroll'].'×' : '–' }}</td>
                                 <td class="whitespace-nowrap text-xs">
                                     @if ($day['ot_hours'] > 0)
@@ -116,9 +121,18 @@
                                     @endif
                                 </td>
                                 <td class="whitespace-nowrap text-xs text-slate-500">{{ $day['hours'] ?? '–' }}</td>
+                                @can('attendance.logs.edit')
+                                    <td class="whitespace-nowrap">
+                                        @if (! empty($day['attendance_id']))
+                                            <a class="link font-medium" href="{{ route('admin.reports.attendance.edit', array_filter(['employee' => $employee, 'attendance' => $day['attendance_id'], 'month' => $month->format('Y-m'), 'filter' => ($filter ?? 'semua') !== 'semua' ? $filter : null])) }}">Edit</a>
+                                        @else
+                                            <a class="inline-block rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100" title="Tambahkan absen manual untuk hari ini" href="{{ route('admin.reports.attendance.create', ['employee' => $employee, 'date' => $day['date']->toDateString(), 'month' => $month->format('Y-m')]) }}">Tambah</a>
+                                        @endif
+                                    </td>
+                                @endcan
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="py-10 text-center text-slate-500">Tidak ada data.</td></tr>
+                            <tr><td colspan="{{ auth()->user()->can('attendance.logs.edit') ? 10 : 9 }}" class="py-10 text-center text-slate-500">Tidak ada data.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

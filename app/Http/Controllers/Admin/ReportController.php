@@ -9,6 +9,8 @@ use App\Exports\AttendanceRecapExport;
 use App\Exports\OutsideWorkImportTemplateExport;
 use App\Exports\OutsideWorkRecapExport;
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
+use App\Models\AttendanceLock;
 use App\Models\Branch;
 use App\Models\Employee;
 use App\Services\AttendanceDetailService;
@@ -117,6 +119,202 @@ class ReportController extends Controller
             'summary' => $result['summary'],
             'filter' => $filter,
         ]);
+    }
+
+    /** Halaman tambah absen manual untuk hari yang belum punya catatan (admin mengabsenkan karyawan). */
+    public function createAttendance(Request $request, Employee $employee): View
+    {
+        $scope = $this->branchScope($request);
+        abort_if($scope && ! $employee->allowedBranches()->contains('id', $scope), 404);
+
+        $date = $this->attendanceCreateDate($request);
+
+        return view('admin.reports.attendance-create', [
+            'employee' => $employee,
+            'date' => $date,
+            'month' => $this->attendanceMonthForDate($request, $date),
+            'defaultStatus' => $this->defaultAttendanceStatus($employee, $date),
+            'statuses' => [
+                Attendance::STATUS_ON_TIME => 'Tepat waktu',
+                Attendance::STATUS_LATE => 'Terlambat',
+                Attendance::STATUS_DINAS => 'Dinas',
+            ],
+            'approvals' => [
+                Attendance::APPROVAL_APPROVED => 'Disetujui',
+                Attendance::APPROVAL_AUTO => 'Otomatis',
+                Attendance::APPROVAL_PENDING => 'Menunggu persetujuan',
+                Attendance::APPROVAL_REJECTED => 'Ditolak',
+            ],
+        ]);
+    }
+
+    /** Simpan absen manual baru; tercatat sebagai dibuat admin (edited_by/alasan), lalu kembali ke detail report. */
+    public function storeAttendance(Request $request, Employee $employee): \Illuminate\Http\RedirectResponse
+    {
+        $scope = $this->branchScope($request);
+        abort_if($scope && ! $employee->allowedBranches()->contains('id', $scope), 404);
+
+        $data = $request->validate([
+            'work_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'check_in' => ['nullable', 'date_format:H:i', 'required_with:check_out'],
+            'check_out' => ['nullable', 'date_format:H:i'],
+            'status' => ['required', 'in:'.implode(',', [Attendance::STATUS_ON_TIME, Attendance::STATUS_LATE, Attendance::STATUS_DINAS])],
+            'approval_status' => ['required', 'in:'.implode(',', [
+                Attendance::APPROVAL_AUTO, Attendance::APPROVAL_PENDING, Attendance::APPROVAL_APPROVED, Attendance::APPROVAL_REJECTED,
+            ])],
+            'approval_note' => ['nullable', 'string', 'max:255'],
+            'edit_reason' => ['required', 'string', 'min:5', 'max:255'],
+            'month' => ['nullable', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
+        ], [
+            'work_date.before_or_equal' => 'Tanggal absen tidak boleh di masa depan.',
+            'check_in.required_with' => 'Jam masuk wajib diisi bila jam pulang diisi.',
+            'edit_reason.required' => 'Alasan penambahan wajib diisi.',
+            'edit_reason.min' => 'Alasan penambahan minimal 5 karakter.',
+        ]);
+
+        $date = Carbon::parse($data['work_date'])->startOfDay();
+        AttendanceLock::ensureOpen($date, 'edit_reason');
+
+        if (Attendance::where('employee_id', $employee->id)->whereDate('work_date', $data['work_date'])->exists()) {
+            return back()->withInput()->withErrors(['work_date' => 'Sudah ada catatan absen pada tanggal ini. Gunakan Edit untuk mengubahnya.']);
+        }
+        $branch = $employee->homeBranch();
+        if (! $branch) {
+            return back()->withInput()->withErrors(['work_date' => 'Karyawan belum punya cabang absen. Atur cabang atau perusahaannya dulu.']);
+        }
+
+        $checkIn = ! empty($data['check_in']) ? Carbon::parse($data['work_date'].' '.$data['check_in']) : null;
+        $checkOut = ! empty($data['check_out']) ? Carbon::parse($data['work_date'].' '.$data['check_out']) : null;
+        if ($checkIn && $checkOut && $checkOut->lt($checkIn)) {
+            $checkOut->addDay(); // shift malam melewati tengah malam
+        }
+
+        Attendance::create([
+            'employee_id' => $employee->id,
+            'branch_id' => $branch->id,
+            'work_date' => $data['work_date'],
+            'check_in_at' => $checkIn,
+            'check_out_at' => $checkOut,
+            'status' => $data['status'],
+            'flag_missing_checkout' => $checkIn !== null && $checkOut === null,
+            'approval_status' => $data['approval_status'],
+            'approval_note' => $data['approval_note'] ?: 'Ditambahkan manual oleh admin dari detail report',
+            'edited_by' => $request->user()->id,
+            'edited_at' => now(),
+            'edit_reason' => $data['edit_reason'],
+        ]);
+
+        return redirect()->route('admin.reports.detail', [
+            'employee' => $employee,
+            'month' => $data['month'] ?? AttendanceDetailService::periodLabel($date)->format('Y-m'),
+        ])->with('status', 'Absensi manual ditambahkan untuk '.$date->translatedFormat('d M Y').'.');
+    }
+
+    /** Tanggal untuk form tambah absen: dari parameter ?date=YYYY-MM-DD, default hari ini. */
+    private function attendanceCreateDate(Request $request): Carbon
+    {
+        $raw = (string) $request->query('date', '');
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $raw);
+
+        return ($parsed !== false && $parsed->format('Y-m-d') === $raw) ? Carbon::parse($raw)->startOfDay() : now()->startOfDay();
+    }
+
+    private function attendanceMonthForDate(Request $request, Carbon $date): string
+    {
+        return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->query('month'))
+            ? $request->query('month')
+            : AttendanceDetailService::periodLabel($date)->format('Y-m');
+    }
+
+    /** Status awal form tambah absen: dinas bila sedang dinas disetujui, selain itu tepat waktu. */
+    private function defaultAttendanceStatus(Employee $employee, Carbon $date): string
+    {
+        $onTrip = \App\Models\BusinessTrip::where('employee_id', $employee->id)->where('status', 'approved')
+            ->whereDate('start_date', '<=', $date->toDateString())->whereDate('end_date', '>=', $date->toDateString())->exists();
+
+        return $onTrip ? Attendance::STATUS_DINAS : Attendance::STATUS_ON_TIME;
+    }
+
+    /** Halaman edit satu catatan absensi dari tabel detail report. Permission: attendance.logs.edit (route). */
+    public function editAttendance(Request $request, Employee $employee, Attendance $attendance): View
+    {
+        $this->ensureAttendanceOfEmployee($request, $employee, $attendance);
+
+        return view('admin.reports.attendance-edit', [
+            'employee' => $employee,
+            'attendance' => $attendance->load(['branch', 'editor']),
+            'month' => $this->attendanceMonth($request, $attendance),
+            'filter' => in_array($request->query('filter'), ['semua', 'hadir_kerja', 'hadir_libur', 'dinas', 'izin', 'terlambat', 'tepat', 'tanpa', 'tidak_pulang', 'libur', 'payroll', 'lembur_jam'], true) ? $request->query('filter') : 'semua',
+            'statuses' => [
+                Attendance::STATUS_ON_TIME => 'Tepat waktu',
+                Attendance::STATUS_LATE => 'Terlambat',
+                Attendance::STATUS_DINAS => 'Dinas',
+            ],
+            'approvals' => [
+                Attendance::APPROVAL_AUTO => 'Otomatis',
+                Attendance::APPROVAL_PENDING => 'Menunggu persetujuan',
+                Attendance::APPROVAL_APPROVED => 'Disetujui',
+                Attendance::APPROVAL_REJECTED => 'Ditolak',
+            ],
+        ]);
+    }
+
+    /** Simpan edit absensi dari detail report; perubahan tercatat (editor, waktu, alasan), lalu kembali ke detail. */
+    public function updateAttendance(Request $request, Employee $employee, Attendance $attendance): \Illuminate\Http\RedirectResponse
+    {
+        $this->ensureAttendanceOfEmployee($request, $employee, $attendance);
+        AttendanceLock::ensureOpen($attendance->work_date, 'edit_reason');
+
+        $data = $request->validate([
+            'check_in_at' => ['nullable', 'date', 'required_with:check_out_at'],
+            'check_out_at' => ['nullable', 'date', 'after_or_equal:check_in_at'],
+            'status' => ['required', 'in:'.implode(',', [Attendance::STATUS_ON_TIME, Attendance::STATUS_LATE, Attendance::STATUS_DINAS])],
+            'approval_status' => ['required', 'in:'.implode(',', [
+                Attendance::APPROVAL_AUTO, Attendance::APPROVAL_PENDING, Attendance::APPROVAL_APPROVED, Attendance::APPROVAL_REJECTED,
+            ])],
+            'approval_note' => ['nullable', 'string', 'max:255'],
+            'edit_reason' => ['required', 'string', 'min:5', 'max:255'],
+            'month' => ['nullable', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
+            'filter' => ['nullable', 'in:semua,hadir_kerja,hadir_libur,dinas,izin,terlambat,tepat,tanpa,tidak_pulang,libur,payroll,lembur_jam'],
+        ], [
+            'check_out_at.after_or_equal' => 'Jam pulang harus sama atau setelah jam masuk.',
+            'edit_reason.required' => 'Alasan perubahan wajib diisi.',
+            'edit_reason.min' => 'Alasan perubahan minimal 5 karakter.',
+        ]);
+
+        $attendance->update([
+            'check_in_at' => $data['check_in_at'] ?? null,
+            'check_out_at' => $data['check_out_at'] ?? null,
+            'status' => $data['status'],
+            'approval_status' => $data['approval_status'],
+            'approval_note' => $data['approval_note'] ?? null,
+            'flag_missing_checkout' => ! empty($data['check_in_at']) && empty($data['check_out_at']),
+            'edited_by' => $request->user()->id,
+            'edited_at' => now(),
+            'edit_reason' => $data['edit_reason'],
+        ]);
+
+        return redirect()->route('admin.reports.detail', array_filter([
+            'employee' => $employee,
+            'month' => $data['month'] ?? $this->attendanceMonth($request, $attendance),
+            'filter' => ($data['filter'] ?? 'semua') !== 'semua' ? $data['filter'] : null,
+        ]))->with('status', 'Absensi diperbarui dan perubahannya tercatat.');
+    }
+
+    /** Catatan absensi harus milik karyawan di URL dan dalam scope cabang admin. */
+    private function ensureAttendanceOfEmployee(Request $request, Employee $employee, Attendance $attendance): void
+    {
+        abort_unless($attendance->employee_id === $employee->id, 404);
+        $scope = $this->branchScope($request);
+        abort_if($scope && ! $employee->allowedBranches()->contains('id', $scope), 404);
+    }
+
+    /** Bulan label periode untuk kembali ke detail; dari parameter atau periode tanggal absensi. */
+    private function attendanceMonth(Request $request, Attendance $attendance): string
+    {
+        return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->query('month'))
+            ? $request->query('month')
+            : AttendanceDetailService::periodLabel($attendance->work_date)->format('Y-m');
     }
 
     /** Halaman baru detail satu pengajuan (dinas/izin-cuti/lembur) dari Rekap Diluar Jam Kerja: data pengajuan + hari-hari terkait. */

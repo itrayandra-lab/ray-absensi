@@ -128,4 +128,131 @@ class AttendanceDetailTest extends TestCase
             ->assertSee('26 Nov 2026')
             ->assertDontSee('25 Nov 2026');
     }
+
+    public function test_detail_has_edit_attendance_page_from_report(): void
+    {
+        $employee = $this->employee('E004');
+        $attendance = Attendance::create([
+            'employee_id' => $employee->id, 'branch_id' => $this->branch->id, 'work_date' => '2026-12-03',
+            'check_in_at' => '2026-12-03 08:20:00', 'check_out_at' => null, 'status' => Attendance::STATUS_LATE,
+            'approval_status' => Attendance::APPROVAL_AUTO, 'flag_missing_checkout' => true,
+        ]);
+        $editor = $this->admin(['reports.view', 'reports.detail', 'attendance.logs.edit']);
+
+        // Action Edit tampil di tabel detail untuk hari yang punya catatan absen
+        $this->actingAs($editor)
+            ->get(route('admin.reports.detail', ['employee' => $employee, 'month' => '2026-12']))
+            ->assertOk()
+            ->assertSee(route('admin.reports.attendance.edit', ['employee' => $employee, 'attendance' => $attendance, 'month' => '2026-12']), false)
+            // Hadir tanpa jam pulang: badge warning amber (bukan hijau), dengan tooltip tidak pulang
+            ->assertSee('bg-amber-50 text-amber-700', false)
+            ->assertSee('Tidak pulang: jam pulang belum tercatat', false);
+
+        // Halaman edit khusus dari report
+        $this->actingAs($editor)
+            ->get(route('admin.reports.attendance.edit', ['employee' => $employee, 'attendance' => $attendance, 'month' => '2026-12']))
+            ->assertOk()
+            ->assertSee('Edit Absensi')
+            ->assertSee('08:20', false);
+
+        // Simpan: kembali ke detail report bulan yang sama, perubahan tercatat
+        $this->actingAs($editor)->put(route('admin.reports.attendance.update', ['employee' => $employee, 'attendance' => $attendance]), [
+            'month' => '2026-12',
+            'check_in_at' => '2026-12-03T08:00',
+            'check_out_at' => '2026-12-03T17:00',
+            'status' => Attendance::STATUS_ON_TIME,
+            'approval_status' => Attendance::APPROVAL_APPROVED,
+            'approval_note' => 'Dikoreksi admin',
+            'edit_reason' => 'Mesin absen error',
+        ])->assertRedirect(route('admin.reports.detail', ['employee' => $employee, 'month' => '2026-12']));
+
+        $fresh = $attendance->fresh();
+        $this->assertSame('2026-12-03 08:00:00', $fresh->check_in_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-03 17:00:00', $fresh->check_out_at->format('Y-m-d H:i:s'));
+        $this->assertFalse((bool) $fresh->flag_missing_checkout);
+        $this->assertSame($editor->id, $fresh->edited_by);
+        $this->assertSame('Mesin absen error', $fresh->edit_reason);
+    }
+
+    public function test_admin_can_add_attendance_for_day_without_record(): void
+    {
+        $employee = $this->employee('E006');
+        $admin = $this->admin(['reports.view', 'reports.detail', 'attendance.logs.edit']);
+
+        // Hari tanpa catatan absen menampilkan action Tambah di tabel detail
+        $this->actingAs($admin)
+            ->get(route('admin.reports.detail', ['employee' => $employee, 'month' => '2026-12']))
+            ->assertOk()
+            ->assertSee('attendance/create?date=2026-12-07', false);
+
+        // Halaman tambah absen: tanggal terisi dari baris yang diklik
+        $this->actingAs($admin)
+            ->get(route('admin.reports.attendance.create', ['employee' => $employee, 'date' => '2026-12-07', 'month' => '2026-12']))
+            ->assertOk()
+            ->assertSee('Tambah Absen')
+            ->assertSee('2026-12-07', false);
+
+        // Simpan: catatan baru dibuat approved, tercatat dibuat admin, kembali ke detail
+        $this->actingAs($admin)->post(route('admin.reports.attendance.store', $employee), [
+            'month' => '2026-12',
+            'work_date' => '2026-12-07',
+            'check_in' => '08:00',
+            'check_out' => '17:00',
+            'status' => Attendance::STATUS_ON_TIME,
+            'approval_status' => Attendance::APPROVAL_APPROVED,
+            'approval_note' => '',
+            'edit_reason' => 'Karyawan lupa Work On',
+        ])->assertRedirect(route('admin.reports.detail', ['employee' => $employee, 'month' => '2026-12']));
+
+        $created = Attendance::where('employee_id', $employee->id)->whereDate('work_date', '2026-12-07')->first();
+        $this->assertNotNull($created);
+        $this->assertSame('2026-12-07 08:00:00', $created->check_in_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-07 17:00:00', $created->check_out_at->format('Y-m-d H:i:s'));
+        $this->assertSame($admin->id, $created->edited_by);
+        $this->assertSame('Karyawan lupa Work On', $created->edit_reason);
+
+        // Tanggal yang sama tidak bisa ditambah dua kali
+        $this->actingAs($admin)->post(route('admin.reports.attendance.store', $employee), [
+            'work_date' => '2026-12-07', 'check_in' => '09:00', 'check_out' => '17:00',
+            'status' => Attendance::STATUS_ON_TIME, 'approval_status' => Attendance::APPROVAL_APPROVED,
+            'edit_reason' => 'Percobaan duplikat',
+        ])->assertSessionHasErrors('work_date');
+        $this->assertSame(1, Attendance::where('employee_id', $employee->id)->whereDate('work_date', '2026-12-07')->count());
+    }
+
+    public function test_add_attendance_requires_logs_edit_permission_and_past_date(): void
+    {
+        $employee = $this->employee('E007');
+        $viewer = $this->admin(['reports.view', 'reports.detail']);
+
+        $this->actingAs($viewer)
+            ->get(route('admin.reports.attendance.create', ['employee' => $employee, 'date' => '2026-12-07']))
+            ->assertForbidden();
+
+        $admin = $this->admin(['reports.view', 'reports.detail', 'attendance.logs.edit']);
+        $this->actingAs($admin)->post(route('admin.reports.attendance.store', $employee), [
+            'work_date' => now()->addDay()->toDateString(), 'check_in' => '08:00', 'check_out' => '17:00',
+            'status' => Attendance::STATUS_ON_TIME, 'approval_status' => Attendance::APPROVAL_APPROVED,
+            'edit_reason' => 'Tanggal masa depan',
+        ])->assertSessionHasErrors('work_date');
+    }
+
+    public function test_edit_attendance_from_report_requires_logs_edit_permission(): void
+    {
+        $employee = $this->employee('E005');
+        $attendance = Attendance::create([
+            'employee_id' => $employee->id, 'branch_id' => $this->branch->id, 'work_date' => '2026-12-03',
+            'check_in_at' => '2026-12-03 08:00:00', 'status' => Attendance::STATUS_ON_TIME, 'approval_status' => Attendance::APPROVAL_AUTO,
+        ]);
+        $viewer = $this->admin(['reports.view', 'reports.detail']);
+
+        // Tanpa attendance.logs.edit: link Edit tidak tampil dan halaman edit terlarang
+        $this->actingAs($viewer)
+            ->get(route('admin.reports.detail', ['employee' => $employee, 'month' => '2026-12']))
+            ->assertOk()
+            ->assertDontSee(route('admin.reports.attendance.edit', ['employee' => $employee, 'attendance' => $attendance, 'month' => '2026-12']), false);
+        $this->actingAs($viewer)
+            ->get(route('admin.reports.attendance.edit', ['employee' => $employee, 'attendance' => $attendance]))
+            ->assertForbidden();
+    }
 }

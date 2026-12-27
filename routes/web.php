@@ -269,6 +269,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
         Route::get('reports/submission/{type}/{id}', [ReportController::class, 'submission'])->name('reports.submission');
         Route::get('reports/{employee}/detail', [ReportController::class, 'detail'])->name('reports.detail');
     });
+    // Edit absensi dari halaman detail report (permission sama dengan edit log absensi)
+    Route::middleware('permission:attendance.logs.edit')->group(function () {
+        Route::get('reports/{employee}/attendance/create', [ReportController::class, 'createAttendance'])->name('reports.attendance.create');
+        Route::post('reports/{employee}/attendance', [ReportController::class, 'storeAttendance'])->name('reports.attendance.store');
+        Route::get('reports/{employee}/attendance/{attendance}/edit', [ReportController::class, 'editAttendance'])->name('reports.attendance.edit');
+        Route::put('reports/{employee}/attendance/{attendance}', [ReportController::class, 'updateAttendance'])->name('reports.attendance.update');
+    });
 
     // Pengguna dan akses: atur role, cabang, dan reset password
     Route::middleware('permission:users.manage')->group(function () {
