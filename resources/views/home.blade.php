@@ -106,14 +106,19 @@
         @if ($unreadNotifications->isNotEmpty())
             <section class="space-y-2">
                 @foreach ($unreadNotifications as $notification)
-                    <div class="alert-warning flex flex-wrap items-center justify-between gap-3">
+                    @php
+                        $isSubmissionResult = $notification->type === \App\Notifications\SubmissionDecidedNotification::class;
+                        $isApprovedResult = $isSubmissionResult && str_contains($notification->data['title'] ?? '', 'disetujui');
+                    @endphp
+                    <div class="{{ $isApprovedResult ? 'alert-success' : 'alert-warning' }} flex flex-wrap items-center justify-between gap-3">
                         <div class="min-w-0">
                             <p class="font-semibold">{{ $notification->data['title'] }}</p>
                             <p class="text-sm">{{ $notification->data['body'] }}</p>
+                            <p class="mt-0.5 text-xs opacity-75">{{ $notification->created_at->translatedFormat('d M Y H:i') }}</p>
                         </div>
                         <form method="POST" action="{{ route('notifikasi.read', $notification->id) }}">
                             @csrf
-                            <button class="btn-secondary !py-2 !text-xs">{{ $notification->data['url'] ? 'Buat pengajuan absen' : 'Tandai dibaca' }}</button>
+                            <button class="btn-secondary !py-2 !text-xs">{{ $isSubmissionResult ? 'Lihat pengajuan' : ($notification->data['url'] ? 'Buat pengajuan absen' : 'Tandai dibaca') }}</button>
                         </form>
                     </div>
                 @endforeach

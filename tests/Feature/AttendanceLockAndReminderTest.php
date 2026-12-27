@@ -278,6 +278,19 @@ class AttendanceLockAndReminderTest extends TestCase
             ->assertSee('x-data="{ t: \'check_out\' }"', false);
     }
 
+    public function test_home_labels_submission_result_notifications_as_view_submission(): void
+    {
+        $employee = $this->employee();
+        $employee->user->notify(new \App\Notifications\SubmissionDecidedNotification('trip', 99, true, null));
+        $employee->user->notify(new MissingPunchNotification('k2', Carbon::parse('2026-12-03'), ['masuk']));
+
+        $this->actingAs($employee->user)->get(route('home'))
+            ->assertOk()
+            ->assertSee('Pengajuan dinas luar kota disetujui')
+            ->assertSee('Lihat pengajuan')
+            ->assertSee('Buat pengajuan absen');
+    }
+
     public function test_reading_notification_marks_it_read_and_opens_link(): void
     {
         $employee = $this->employee();
