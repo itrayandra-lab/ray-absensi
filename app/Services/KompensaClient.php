@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -116,9 +117,21 @@ class KompensaClient
 
         $url = rtrim(config('services.kompensa.base_url'), '/').$path;
 
-        return $method === 'POST'
-            ? $request->post($url, $body ?? [])
-            : $request->get($url, $query);
+        try {
+            return $method === 'POST'
+                ? $request->post($url, $body ?? [])
+                : $request->get($url, $query);
+        } catch (ConnectionException $e) {
+            // Server Kompensa tidak terjangkau (DNS/gagal koneksi/timeout): pesan teknis cURL
+            // tidak boleh tampil ke pengguna — bungkus sebagai error ramah, raw error hanya untuk diagnosa.
+            Log::warning('Kompensa tidak bisa dihubungi', $this->logContext('connection', $path, null, ['error' => $e->getMessage()]));
+            throw new KompensaApiException(
+                'Layanan penggajian sedang tidak bisa dihubungi. Silakan coba lagi sebentar lagi. Jika masih bermasalah, hubungi admin.',
+                'KOMPENSA_UNREACHABLE',
+                502,
+                detail: $e->getMessage(),
+            );
+        }
     }
 
     private function accessToken(): string
@@ -365,7 +378,7 @@ class KompensaClient
     private function ensureConfigured(): void
     {
         if (! $this->configured()) {
-            throw new KompensaApiException('Integrasi Kompensa belum dikonfigurasi di server.', 'KOMPENSA_NOT_CONFIGURED', 503);
+            throw new KompensaApiException('Layanan penggajian belum bisa dihubungi dari server. Silakan coba lagi nanti atau hubungi admin.', 'KOMPENSA_NOT_CONFIGURED', 503);
         }
     }
 }

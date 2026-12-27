@@ -136,6 +136,21 @@ class KompensaTest extends TestCase
             ->assertJsonPath('errorCode', 'INTEGRATION_SCOPE_DENIED');
     }
 
+    public function test_unreachable_server_shows_friendly_message_without_curl_detail(): void
+    {
+        // Server Kompensa tidak terjangkau (mis. DNS gagal): ConnectionException cURL
+        // harus dibungkus pesan ramah, bukan tampil mentah ke pengguna.
+        Http::fake(function () {
+            throw new \Illuminate\Http\Client\ConnectionException('cURL error 6: Could not resolve host: kompensa.test for https://kompensa.test/api/me/payslips?period=2026-12');
+        });
+
+        $this->actingAs($this->employeeUser())
+            ->getJson(route('payslips.index', ['period' => '2026-12']))
+            ->assertStatus(502)
+            ->assertJsonPath('errorCode', 'KOMPENSA_UNREACHABLE')
+            ->assertJsonPath('message', 'Layanan penggajian sedang tidak bisa dihubungi. Silakan coba lagi sebentar lagi. Jika masih bermasalah, hubungi admin.');
+    }
+
     public function test_loans_page_is_view_only_and_loads_via_ajax(): void
     {
         // Fitur create/cancel pengajuan pinjaman tidak ada: pinjaman hanya view.
