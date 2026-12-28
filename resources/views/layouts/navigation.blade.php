@@ -85,6 +85,9 @@
             @can('holidays.manage')
                 <x-nav-item :href="route('admin.holidays.index')" icon="sun" :active="request()->routeIs('admin.holidays.*')">Hari Libur</x-nav-item>
             @endcan
+             @can('master.manage')
+                <x-nav-item :href="route('admin.overtime-calculation.index')" icon="stopwatch" :active="request()->routeIs('admin.overtime-calculation.*')">Settings Jam Lembur</x-nav-item>
+            @endcan
             @can('master.manage')
                 <div class="nav-section">Organisasi</div>
                 <x-nav-item :href="route('admin.companies.index')" icon="building" :active="request()->routeIs('admin.companies.*')">Perusahaan</x-nav-item>
