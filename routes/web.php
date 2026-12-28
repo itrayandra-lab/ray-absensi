@@ -88,6 +88,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/requests', [SubmissionController::class, 'index'])->name('pengajuan.index');
     Route::post('/requests/corrections', [SubmissionController::class, 'storeCorrection'])->name('pengajuan.correction');
     Route::get('/requests/corrections/{correction}', [SubmissionController::class, 'showCorrection'])->name('pengajuan.correction.show');
+    Route::get('/requests/submissions/{type}/{id}', [SubmissionController::class, 'showSubmission'])->name('pengajuan.submission.show');
     Route::post('/requests/business-trips', [SubmissionController::class, 'storeTrip'])->name('pengajuan.trip');
     Route::post('/requests/leaves', [SubmissionController::class, 'storeLeave'])->name('pengajuan.leave');
     Route::post('/requests/overtime', [SubmissionController::class, 'storeOvertime'])->name('pengajuan.overtime');

@@ -7,6 +7,7 @@ use App\Models\AttendanceCorrection;
 use App\Models\BusinessTrip;
 use App\Models\LeaveRequest;
 use App\Models\OvertimeRequest;
+use App\Services\AttendanceDetailService;
 use App\Services\LeaveBalanceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,40 @@ class SubmissionController extends Controller
         return view('pengajuan.koreksi-show', [
             'correction' => $correction,
             'recorded' => $recorded,
+        ]);
+    }
+
+    /** Detail satu pengajuan milik sendiri (dinas/izin-cuti/lembur) dari baris riwayat. */
+    public function showSubmission(Request $request, string $type, int $id, AttendanceDetailService $detail): View
+    {
+        $employee = $this->employeeOrFail($request);
+        $models = [
+            'trip' => BusinessTrip::class,
+            'leave' => LeaveRequest::class,
+            'overtime' => OvertimeRequest::class,
+        ];
+        abort_unless(isset($models[$type]), 404);
+
+        $submission = $models[$type]::with(['employee', 'reviewer'])->findOrFail($id);
+        // 404 juga untuk pengajuan milik orang lain, supaya id tidak bisa ditebak
+        abort_unless($submission->employee_id === $employee->id, 404);
+
+        $rangeStart = $type === 'overtime' ? $submission->work_date : $submission->start_date;
+        $rangeEnd = $type === 'overtime' ? $submission->work_date : $submission->end_date;
+        $days = array_reverse($detail->build($employee, $rangeStart->copy()->startOfDay(), 'semua', $rangeEnd->copy()->endOfDay())['days']);
+
+        $backMonth = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('month'))
+            ? $request->query('month') : AttendanceDetailService::periodLabel($rangeStart)->format('Y-m');
+
+        return view('admin.reports.submission', [
+            'type' => $type,
+            'submission' => $submission,
+            'employee' => $employee,
+            'days' => $days,
+            'detailFilter' => match ($type) { 'trip' => 'dinas', 'leave' => 'izin', default => 'lembur_jam' },
+            'monthLabel' => $backMonth,
+            'backMonth' => $backMonth,
+            'ownBackUrl' => route('riwayat.index', ['month' => $backMonth, 'filter' => 'semua']),
         ]);
     }
 

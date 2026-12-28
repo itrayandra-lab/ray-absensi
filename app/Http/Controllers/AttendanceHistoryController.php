@@ -11,12 +11,15 @@ use Illuminate\View\View;
 /** Rekapan absensi pribadi karyawan per bulan (menu Attendance). */
 class AttendanceHistoryController extends Controller
 {
-    /** semua: semua status (default). absen: hanya hari yang ada jam masuk/pulang. tanpa: hari tidak hadir. */
+    /** Tab filter di atas daftar: semua status (default), hari absen, tidak hadir. */
     private const FILTERS = [
         'semua' => 'Semua status',
         'absen' => 'Hari absen',
         'tanpa' => 'Tidak Hadir',
     ];
+
+    /** Filter dari kartu ringkasan yang diklik (nama key summary); tab tidak ditambah. */
+    private const CARD_FILTERS = ['hadir', 'tepat', 'terlambat', 'dinas', 'izin', 'cuti', 'sakit', 'tanpa', 'libur', 'tidak_masuk', 'tidak_pulang', 'lembur_jam'];
 
     public function index(Request $request, AttendanceDetailService $detail): View|RedirectResponse
     {
@@ -25,7 +28,7 @@ class AttendanceHistoryController extends Controller
             return redirect()->route('home')->with('error', 'Akun Anda belum terhubung ke data karyawan.');
         }
 
-        $filter = array_key_exists($request->query('filter'), self::FILTERS) ? $request->query('filter') : 'semua';
+        $filter = in_array($request->query('filter'), [...array_keys(self::FILTERS), ...self::CARD_FILTERS], true) ? $request->query('filter') : 'semua';
 
         // Periode payroll (26–25), diberi label bulan. Tanpa parameter bulan, pakai periode hari ini.
         $label = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('month'))

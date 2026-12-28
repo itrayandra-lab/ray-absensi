@@ -215,12 +215,18 @@ class AttendanceDetailService
                 'leave_type' => $leave?->type,
                 'dinas' => $isDinas,
                 'destination' => $trip?->destination,
+                'trip_id' => $trip?->id,
+                'leave_id' => $leave?->id,
+                'overtime_id' => $ot->first()?->id,
+                'spl_number' => $ot->first()?->spl_number,
             ];
 
             // Filter kartu ringkasan di halaman detail report: tiap key summary
             // hanya menampilkan hari yang ikut terhitung ke angka kartu itu.
             $keep = match ($filter) {
                 'absen' => $hasPunch,
+                'hadir' => (bool) $record?->check_in_at,
+                'tidak_masuk' => (bool) $record?->check_out_at && ! $record?->check_in_at,
                 'tanpa' => $isNoPunch,
                 'hadir_kerja' => (bool) $record?->check_in_at && ! $offDay,
                 'hadir_libur' => (bool) $record?->check_in_at && $offDay,

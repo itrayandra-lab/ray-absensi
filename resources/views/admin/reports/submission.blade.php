@@ -14,8 +14,13 @@
                 <p class="text-sm text-slate-500">{{ $employee->name }} · <span class="font-mono">{{ $employee->employee_code }}</span></p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('admin.reports.outside', ['month' => $backMonth]) }}" class="btn-secondary">Rekap Diluar Jam Kerja</a>
-                <a href="{{ route('admin.reports.detail', ['employee' => $employee, 'month' => $monthLabel, 'filter' => $detailFilter]) }}" class="btn-primary">Lihat di Detail Absensi</a>
+                @if (! empty($ownBackUrl))
+                    {{-- Dibuka karyawan dari riwayatnya sendiri: kembali ke riwayat, bukan halaman admin --}}
+                    <a href="{{ $ownBackUrl }}" class="btn-secondary">Kembali ke Riwayat</a>
+                @else
+                    <a href="{{ route('admin.reports.outside', ['month' => $backMonth]) }}" class="btn-secondary">Rekap Diluar Jam Kerja</a>
+                    <a href="{{ route('admin.reports.detail', ['employee' => $employee, 'month' => $monthLabel, 'filter' => $detailFilter]) }}" class="btn-primary">Lihat di Detail Absensi</a>
+                @endif
             </div>
         </div>
     </x-slot>

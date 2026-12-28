@@ -126,12 +126,16 @@ class AttendanceDetailTest extends TestCase
         $employee = $this->employee('E010');
         $user = User::create(['name' => 'Karyawan E010', 'email' => 'e010@test.id', 'password' => 'password', 'role' => User::ROLE_EMPLOYEE]);
         $employee->update(['user_id' => $user->id]);
-        \App\Models\BusinessTrip::create([
+        $trip = \App\Models\BusinessTrip::create([
             'employee_id' => $employee->id, 'start_date' => '2026-12-01', 'end_date' => '2026-12-02',
             'destination' => 'Bandung', 'status' => 'approved',
         ]);
         \App\Models\LeaveRequest::create([
             'employee_id' => $employee->id, 'type' => 'sakit', 'start_date' => '2026-12-03', 'end_date' => '2026-12-03', 'status' => 'approved',
+        ]);
+        $overtime = \App\Models\OvertimeRequest::create([
+            'employee_id' => $employee->id, 'work_date' => '2026-12-03', 'start_time' => '17:00', 'end_time' => '20:00',
+            'hours' => 3, 'reason' => 'Selesai pekerjaan', 'status' => 'approved', 'spl_number' => 'SPL/TEST/1',
         ]);
         foreach (['2026-12-01', '2026-12-02', '2026-12-03'] as $date) {
             Attendance::create([
@@ -146,7 +150,53 @@ class AttendanceDetailTest extends TestCase
             ->assertOk()
             ->assertSee('Dinas')
             ->assertSee('Bandung')
+            ->assertSee('Sakit')
+            // Kartu ringkasan bisa diklik sebagai filter (tab tetap 3: semua/absen/tanpa)
+            ->assertSee('filter=dinas', false)
+            ->assertSee('filter=sakit', false)
+            ->assertDontSee('>Dinas</a>', false);
+
+        // Klik kartu Dinas: hanya baris dinas yang tampil (baris tgl 03 sakit tidak ikut),
+        // dan ada link "Tampilkan semua" di teks periode untuk reset filter.
+        $this->actingAs($user)->get(route('riwayat.index', ['month' => '2026-12', 'filter' => 'dinas']))
+            ->assertOk()
+            ->assertSee('Bandung')
+            ->assertSee('Tampilkan semua')
+            ->assertDontSee('>03</p>', false);
+
+        // Klik kartu Hadir: hari berjam masuk (termasuk dinas & sakit yang tetap absen) tampil
+        $this->actingAs($user)->get(route('riwayat.index', ['month' => '2026-12', 'filter' => 'hadir']))
+            ->assertOk()
+            ->assertSee('Dinas')
             ->assertSee('Sakit');
+
+        // Lembur tampil di barisnya, dan baris pengajuan bisa diklik ke detail pengajuannya
+        $this->actingAs($user)->get(route('riwayat.index', ['month' => '2026-12', 'filter' => 'semua']))
+            ->assertOk()
+            ->assertSee('Lembur')
+            ->assertSee('Nomor SPL:')
+            ->assertSee('SPL/TEST/1')
+            ->assertSee('17:00–20:00')
+            ->assertSee(route('pengajuan.submission.show', ['type' => 'trip', 'id' => $trip->id, 'month' => '2026-12']), false)
+            ->assertSee(route('pengajuan.submission.show', ['type' => 'overtime', 'id' => $overtime->id, 'month' => '2026-12']), false);
+
+        // Pemilik bisa membuka detail pengajuannya; karyawan lain tidak (404)
+        $this->actingAs($user)->get(route('pengajuan.submission.show', ['type' => 'trip', 'id' => $trip->id, 'month' => '2026-12']))
+            ->assertOk()
+            ->assertSee('Pengajuan Dinas')
+            ->assertSee('Bandung')
+            ->assertSee('Kembali ke Riwayat');
+        $otherEmployee = $this->employee('E011');
+        $otherUser = User::create(['name' => 'Karyawan E011', 'email' => 'e011@test.id', 'password' => 'password', 'role' => User::ROLE_EMPLOYEE]);
+        $otherEmployee->update(['user_id' => $otherUser->id]);
+        $this->actingAs($otherUser)->get(route('pengajuan.submission.show', ['type' => 'trip', 'id' => $trip->id]))
+            ->assertNotFound();
+
+        // Klik kartu Total jam lembur: hanya hari lembur yang tampil
+        $this->actingAs($user)->get(route('riwayat.index', ['month' => '2026-12', 'filter' => 'lembur_jam']))
+            ->assertOk()
+            ->assertSee('17:00–20:00')
+            ->assertSee('>03</a>', false);
     }
 
     public function test_branch_admin_cannot_open_employee_from_other_branch(): void
