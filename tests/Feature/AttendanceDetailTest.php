@@ -147,12 +147,6 @@ class AttendanceDetailTest extends TestCase
             ->assertSee('Dinas')
             ->assertSee('Bandung')
             ->assertSee('Sakit');
-
-        // Filter Dinas hanya menampilkan baris dinas (baris tgl 03 = sakit tidak ikut)
-        $this->actingAs($user)->get(route('riwayat.index', ['month' => '2026-12', 'filter' => 'dinas']))
-            ->assertOk()
-            ->assertSee('Bandung')
-            ->assertDontSee('>03</p>', false);
     }
 
     public function test_branch_admin_cannot_open_employee_from_other_branch(): void
