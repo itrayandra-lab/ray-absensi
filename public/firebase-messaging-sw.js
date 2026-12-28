@@ -5,12 +5,13 @@ importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-com
 
 const params = new URL(self.location).searchParams;
 
+// push.js mengirim config sebagai camelCase (apiKey, dst.) — terima juga snake_case lama
 firebase.initializeApp({
-    apiKey: params.get('api_key'),
-    authDomain: params.get('auth_domain'),
-    projectId: params.get('project_id'),
-    messagingSenderId: params.get('messaging_sender_id'),
-    appId: params.get('app_id'),
+    apiKey: params.get('apiKey') ?? params.get('api_key'),
+    authDomain: params.get('authDomain') ?? params.get('auth_domain'),
+    projectId: params.get('projectId') ?? params.get('project_id'),
+    messagingSenderId: params.get('messagingSenderId') ?? params.get('messaging_sender_id'),
+    appId: params.get('appId') ?? params.get('app_id'),
 });
 
 const messaging = firebase.messaging();

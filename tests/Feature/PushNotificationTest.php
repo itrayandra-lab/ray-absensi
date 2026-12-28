@@ -3,15 +3,11 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendAnnouncementPush;
-use App\Models\PushToken;
 use App\Models\User;
 use App\Services\PushNotificationService;
+use DevKandil\NotiFire\Contracts\FcmServiceInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
-use Kreait\Firebase\Contract\Messaging;
-use Kreait\Firebase\Messaging\MessageTarget;
-use Kreait\Firebase\Messaging\MulticastSendReport;
-use Kreait\Firebase\Messaging\SendReport;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -30,21 +26,21 @@ class PushNotificationTest extends TestCase
         return $user;
     }
 
-    public function test_device_token_is_stored_once_for_the_logged_in_user(): void
+    public function test_device_token_is_stored_on_the_user(): void
     {
         $user = $this->user();
 
-        $this->actingAs($user)->postJson(route('push-tokens.store'), ['token' => 'abc'])->assertOk();
-        $this->actingAs($user)->postJson(route('push-tokens.store'), ['token' => 'abc'])->assertOk();
+        $this->actingAs($user)->postJson(route('push-tokens.store'), ['fcm_token' => 'abc'])->assertOk();
+        $this->actingAs($user)->postJson(route('push-tokens.store'), ['fcm_token' => 'abc'])->assertOk();
 
-        $this->assertSame(1, PushToken::count());
-        $this->assertSame($user->id, PushToken::first()->user_id);
+        $this->assertSame('abc', $user->fresh()->fcm_token);
+        $this->assertSame('abc', $user->fresh()->getFcmToken());
     }
 
     public function test_guest_cannot_register_a_token(): void
     {
-        $this->postJson(route('push-tokens.store'), ['token' => 'abc'])->assertUnauthorized();
-        $this->assertSame(0, PushToken::count());
+        $this->postJson(route('push-tokens.store'), ['fcm_token' => 'abc'])->assertUnauthorized();
+        $this->assertSame(0, User::whereNotNull('fcm_token')->count());
     }
 
     public function test_publishing_an_announcement_queues_a_push(): void
@@ -59,22 +55,38 @@ class PushNotificationTest extends TestCase
         Queue::assertPushed(SendAnnouncementPush::class);
     }
 
+    public function test_service_sends_nothing_when_firebase_not_configured(): void
+    {
+        config(['fcm.project_id' => null]);
+        $user = $this->user();
+        $user->updateFcmToken('token-a');
+
+        $this->mock(FcmServiceInterface::class, fn ($mock) => $mock->shouldNotReceive('sendNotification'));
+
+        $this->assertSame(0, app(PushNotificationService::class)->send('Judul', 'Isi', 'https://example.test/'));
+    }
+
     public function test_service_sends_to_every_registered_device(): void
     {
-        $user = $this->user();
-        PushToken::create(['user_id' => $user->id, 'token' => 'token-a']);
-        PushToken::create(['user_id' => $user->id, 'token' => 'token-b']);
+        $credentials = tempnam(sys_get_temp_dir(), 'fcm');
+        config(['fcm.project_id' => 'humora-notification', 'fcm.credentials_path' => $credentials]);
 
-        $report = MulticastSendReport::withItems([
-            SendReport::success(MessageTarget::with(MessageTarget::TOKEN, 'token-a'), []),
-            SendReport::success(MessageTarget::with(MessageTarget::TOKEN, 'token-b'), []),
-        ]);
-        $this->mock(Messaging::class, function ($mock) use ($report) {
-            $mock->shouldReceive('sendMulticast')->once()->andReturn($report);
+        $a = $this->user();
+        $a->updateFcmToken('token-a');
+        $b = $this->user();
+        $b->updateFcmToken('token-b');
+        $this->user(); // tanpa token: dilewati
+
+        $this->mock(FcmServiceInterface::class, function ($mock) {
+            $mock->shouldReceive('withTitle')->andReturnSelf();
+            $mock->shouldReceive('withBody')->andReturnSelf();
+            $mock->shouldReceive('withAdditionalData')->andReturnSelf();
+            $mock->shouldReceive('sendNotification')->times(2)->andReturn(true);
         });
 
         $sent = app(PushNotificationService::class)->send('Judul', 'Isi', 'https://example.test/');
 
         $this->assertSame(2, $sent);
+        @unlink($credentials);
     }
 }

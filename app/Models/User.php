@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use DevKandil\NotiFire\Traits\HasFcm;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -13,7 +14,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, HasRoles;
+    use HasFactory, HasFcm, Notifiable, HasRoles;
 
     /**
      * Nama role bawaan (sama dengan nama role di spatie). Kolom `role` hanya cerminan
@@ -33,6 +34,7 @@ class User extends Authenticatable
         'password',
         'role',
         'branch_id',
+        'fcm_token',
     ];
 
     protected $hidden = [

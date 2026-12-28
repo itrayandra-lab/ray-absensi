@@ -22,3 +22,12 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Data karyawan dari Excel HR (berisi NIK, NPWP, rekening): jangan masuk git
+/storage/app/imports/
+
+# Kredensial Firebase service account (storage/firebase.json untuk devkandil/notifire): rahasia, jangan masuk git
+/storage/firebase.json
+/storage/app/firebase-auth.json
+/storage/app/firebase-credentials.json
+/firebase-credentials.json

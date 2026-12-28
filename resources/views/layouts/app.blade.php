@@ -5,6 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
         @auth
+            <meta name="user-name" content="{{ auth()->user()->name }}">
             @if (config('firebase_web.project_id'))
                 <meta name="firebase-web-config" content="{{ json_encode(config('firebase_web')) }}">
             @endif
