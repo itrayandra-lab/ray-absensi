@@ -38,7 +38,9 @@
                 'tepat' => ['Tepat waktu', 'text-emerald-600'],
                 'terlambat' => ['Terlambat', 'text-amber-600'],
                 'dinas' => ['Dinas', 'text-sky-600'],
-                'izin' => ['Izin & Cuti', 'text-violet-600'],
+                'izin' => ['Izin & Cuti & Sakit', 'text-violet-600'],
+                'cuti' => ['Cuti', 'text-purple-600'],
+                'sakit' => ['Sakit', 'text-red-600'],
                 'tanpa' => ['Tidak Hadir', 'text-rose-600'],
                 'libur' => ['Hari libur', 'text-slate-700'],
                 'tidak_masuk' => ['Tidak absen masuk', 'text-indigo-600'],
@@ -73,7 +75,7 @@
                 <div><dt class="font-semibold text-emerald-700 inline">Tepat waktu</dt> — masuk sebelum jam masuk + toleransi.</div>
                 <div><dt class="font-semibold text-amber-700 inline">Terlambat</dt> — masuk setelah jam masuk + toleransi.</div>
                 <div><dt class="font-semibold text-sky-700 inline">Dinas</dt> — dinas luar kota yang disetujui; absen tidak dibatasi radius.</div>
-                <div><dt class="font-semibold text-violet-700 inline">Izin & Cuti</dt> — pengajuan yang disetujui.</div>
+                <div><dt class="font-semibold text-violet-700 inline">Izin, Cuti & Sakit</dt> — pengajuan yang disetujui; tetap tampil walau Anda absen di hari itu.</div>
                 <div><dt class="font-semibold text-slate-700 inline">Libur</dt> — hari libur atau bukan hari kerja sesuai jam kerja.</div>
                 <div><dt class="font-semibold text-rose-700 inline">Tidak Hadir</dt> — hari kerja tanpa jam masuk dan jam pulang, dan tanpa pengajuan.</div>
                 <div><dt class="font-semibold text-amber-700 inline">Belum absen</dt> — hari ini, belum ada absen.</div>
@@ -103,6 +105,7 @@
                                 <td class="px-3 py-4">
                                     <div class="flex flex-wrap items-center gap-x-2 gap-y-2">
                                         <span class="whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold {{ $tones[$day['tone']] }}">{{ $day['kehadiran'] }}</span>
+                                        @if (! empty($day['destination']))<span class="text-sm text-slate-500">{{ $day['destination'] }}</span>@endif
                                         @if ($day['ketepatan'])
                                             <span class="text-sm {{ $day['ketepatan'] === 'Terlambat' ? 'font-semibold text-amber-600' : 'text-slate-600' }}">{{ $day['ketepatan'] }}</span>
                                         @endif

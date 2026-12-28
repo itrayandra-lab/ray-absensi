@@ -11,11 +11,15 @@ use Illuminate\View\View;
 /** Rekapan absensi pribadi karyawan per bulan (menu Attendance). */
 class AttendanceHistoryController extends Controller
 {
-    /** semua: semua status (default). absen: hanya hari yang ada jam masuk/pulang. tanpa: hari tidak hadir. */
+    /** semua: semua status (default). absen: hanya hari yang ada jam masuk/pulang. tanpa: hari tidak hadir.
+     *  dinas/cuti/sakit: hari yang tercakup pengajuan approved tersebut, walau ada absen. */
     private const FILTERS = [
         'semua' => 'Semua status',
         'absen' => 'Hari absen',
         'tanpa' => 'Tidak Hadir',
+        'dinas' => 'Dinas',
+        'cuti' => 'Cuti',
+        'sakit' => 'Sakit',
     ];
 
     public function index(Request $request, AttendanceDetailService $detail): View|RedirectResponse

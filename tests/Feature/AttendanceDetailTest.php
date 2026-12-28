@@ -121,6 +121,40 @@ class AttendanceDetailTest extends TestCase
             ->assertSee('Cuti');
     }
 
+    public function test_riwayat_shows_dinas_and_leave_status_in_row_even_when_punched(): void
+    {
+        $employee = $this->employee('E010');
+        $user = User::create(['name' => 'Karyawan E010', 'email' => 'e010@test.id', 'password' => 'password', 'role' => User::ROLE_EMPLOYEE]);
+        $employee->update(['user_id' => $user->id]);
+        \App\Models\BusinessTrip::create([
+            'employee_id' => $employee->id, 'start_date' => '2026-12-01', 'end_date' => '2026-12-02',
+            'destination' => 'Bandung', 'status' => 'approved',
+        ]);
+        \App\Models\LeaveRequest::create([
+            'employee_id' => $employee->id, 'type' => 'sakit', 'start_date' => '2026-12-03', 'end_date' => '2026-12-03', 'status' => 'approved',
+        ]);
+        foreach (['2026-12-01', '2026-12-02', '2026-12-03'] as $date) {
+            Attendance::create([
+                'employee_id' => $employee->id, 'branch_id' => $this->branch->id, 'work_date' => $date,
+                'check_in_at' => "{$date} 08:00:00", 'check_out_at' => "{$date} 17:00:00",
+                'status' => Attendance::STATUS_ON_TIME, 'approval_status' => Attendance::APPROVAL_APPROVED,
+            ]);
+        }
+
+        // Kolom Status di /history langsung menampilkan Dinas/Sakit walau ada jam absen
+        $this->actingAs($user)->get(route('riwayat.index', ['month' => '2026-12', 'filter' => 'semua']))
+            ->assertOk()
+            ->assertSee('Dinas')
+            ->assertSee('Bandung')
+            ->assertSee('Sakit');
+
+        // Filter Dinas hanya menampilkan baris dinas (baris tgl 03 = sakit tidak ikut)
+        $this->actingAs($user)->get(route('riwayat.index', ['month' => '2026-12', 'filter' => 'dinas']))
+            ->assertOk()
+            ->assertSee('Bandung')
+            ->assertDontSee('>03</p>', false);
+    }
+
     public function test_branch_admin_cannot_open_employee_from_other_branch(): void
     {
         $other = Branch::create(['company_id' => $this->company->id, 'name' => 'Kantor B', 'latitude' => -6.3, 'longitude' => 106.9, 'radius_meter' => 100]);
