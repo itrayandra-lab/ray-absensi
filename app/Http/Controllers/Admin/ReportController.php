@@ -345,6 +345,7 @@ class ReportController extends Controller
 
         return view('admin.reports.submission', [
             'type' => $type,
+            'id' => $id,
             'submission' => $submission,
             'employee' => $employee,
             'days' => $days,
@@ -352,6 +353,74 @@ class ReportController extends Controller
             'monthLabel' => $monthLabel->format('Y-m'),
             'backMonth' => $backMonth,
         ]);
+    }
+
+    /** Hapus tanggal dari pengajuan leave (hanya tanggal pertama atau terakhir). */
+    public function removeDate(Request $request, string $type, int $id): \Illuminate\Http\RedirectResponse
+    {
+        // Hanya untuk leave request
+        abort_unless($type === 'leave', 404);
+
+        $submission = \App\Models\LeaveRequest::with('employee')->findOrFail($id);
+        
+        // Validasi permission
+        $scope = $this->branchScope($request);
+        abort_if($scope && ! $submission->employee->allowedBranches()->contains('id', $scope), 403);
+
+        // Hanya bisa hapus jika approved
+        abort_unless($submission->status === 'approved', 403, 'Hanya bisa menghapus tanggal dari pengajuan yang sudah disetujui.');
+
+        $data = $request->validate([
+            'date' => ['required', 'date'],
+            'new_status' => ['required', 'in:alpha,present,delete'],
+            'month' => ['nullable', 'string'],
+        ]);
+
+        $dateToRemove = Carbon::parse($data['date']);
+        
+        // Validasi: harus tanggal pertama atau terakhir
+        $isFirst = $dateToRemove->isSameDay($submission->start_date);
+        $isLast = $dateToRemove->isSameDay($submission->end_date);
+        
+        abort_unless($isFirst || $isLast, 400, 'Hanya bisa menghapus tanggal di awal atau akhir periode.');
+
+        // Validasi: minimal harus sisa 1 hari
+        $totalDays = $submission->start_date->diffInDays($submission->end_date) + 1;
+        abort_if($totalDays <= 1, 400, 'Tidak bisa menghapus tanggal terakhir. Gunakan hapus pengajuan jika ingin menghapus semua.');
+
+        // Update periode
+        if ($isFirst) {
+            $submission->start_date = $submission->start_date->addDay();
+        } else {
+            $submission->end_date = $submission->end_date->subDay();
+        }
+        $submission->save();
+
+        // Handle attendance untuk tanggal yang dihapus
+        $attendance = \App\Models\Attendance::where('employee_id', $submission->employee_id)
+            ->whereDate('work_date', $dateToRemove)
+            ->first();
+
+        if ($data['new_status'] === 'delete') {
+            // Hapus attendance
+            if ($attendance) {
+                $attendance->delete();
+            }
+        } elseif ($data['new_status'] === 'alpha') {
+            // Tidak ada attendance = alpha (tidak perlu buat record)
+            if ($attendance) {
+                $attendance->delete();
+            }
+        } elseif ($data['new_status'] === 'present') {
+            // Jika ada attendance, biarkan. Jika tidak ada, tidak usah buat (admin bisa buat manual)
+            // Tidak perlu action
+        }
+
+        $backMonth = $data['month'] ?? AttendanceDetailService::periodLabel($dateToRemove)->format('Y-m');
+
+        return redirect()
+            ->route('admin.reports.submission', ['type' => $type, 'id' => $id, 'month' => $backMonth])
+            ->with('success', 'Tanggal '.$dateToRemove->translatedFormat('d M Y').' berhasil dihapus dari pengajuan.');
     }
 
     /** Export Excel Rekap Diluar Jam Kerja (periode & cabang mengikuti filter halaman). */

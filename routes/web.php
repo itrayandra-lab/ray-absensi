@@ -269,6 +269,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
     });
     Route::middleware('permission:reports.detail')->group(function () {
         Route::get('reports/submission/{type}/{id}', [ReportController::class, 'submission'])->name('reports.submission');
+        Route::delete('reports/submission/{type}/{id}/remove-date', [ReportController::class, 'removeDate'])->name('reports.submission.remove-date');
         Route::get('reports/{employee}/detail', [ReportController::class, 'detail'])->name('reports.detail');
     });
     // Edit absensi dari halaman detail report (permission sama dengan edit log absensi)

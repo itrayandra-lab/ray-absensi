@@ -124,10 +124,13 @@
                             <th>Jam pulang</th>
                             <th class="text-right">Durasi (jam)</th>
                             <th>Lembur</th>
+                            @if ($type === 'leave' && $submission->status === 'approved' && count($days) > 1)
+                                <th></th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse ($days as $day)
+                        @forelse ($days as $index => $day)
                             <tr>
                                 <td class="whitespace-nowrap">{{ $day['date']->translatedFormat('D, d M Y') }}</td>
                                 <td class="font-medium">{{ $day['kehadiran'] }}</td>
@@ -142,13 +145,104 @@
                                         –
                                     @endif
                                 </td>
+                                @if ($type === 'leave' && $submission->status === 'approved' && count($days) > 1)
+                                    <td class="text-right">
+                                        @if ($index === 0 || $index === count($days) - 1)
+                                            <button type="button" 
+                                                    onclick="openRemoveDateModal('{{ $day['date']->format('Y-m-d') }}', '{{ $day['date']->translatedFormat('D, d M Y') }}')"
+                                                    class="text-blue-600 hover:text-blue-700 text-sm font-medium">
+                                                Hapus/Update
+                                            </button>
+                                        @endif
+                                    </td>
+                                @endif
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="py-10 text-center text-slate-500">Tidak ada hari pada rentang ini (mungkin masih tanggal ke depan).</td></tr>
+                            <tr><td colspan="{{ $type === 'leave' && $submission->status === 'approved' && count($days) > 1 ? '7' : '6' }}" class="py-10 text-center text-slate-500">Tidak ada hari pada rentang ini (mungkin masih tanggal ke depan).</td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </section>
         </div>
     </div>
+
+    {{-- Modal Hapus Tanggal --}}
+    <div id="removeDateModal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4" onclick="if(event.target === this) closeRemoveDateModal()">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full" onclick="event.stopPropagation()">
+            <form method="POST" action="{{ route('admin.reports.submission.remove-date', ['type' => $type, 'id' => $id]) }}" id="removeDateForm">
+                @csrf @method('DELETE')
+                <input type="hidden" name="date" id="removeDate">
+                <input type="hidden" name="month" value="{{ $backMonth }}">
+                
+                <div class="p-6">
+                    <div class="flex items-start gap-4">
+                        <div class="flex-shrink-0 w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
+                            <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="text-lg font-semibold text-slate-900">Hapus/Update Tanggal dari Pengajuan</h3>
+                            <p class="mt-2 text-sm text-slate-600">
+                                Tanggal <strong id="removeDateLabel"></strong> akan dihapus dari pengajuan <strong>{{ \App\Models\LeaveRequest::TYPES[$submission->type] ?? $submission->type }}</strong>.
+                            </p>
+                            <p class="mt-2 text-sm text-slate-600">
+                                Pilih status kehadiran untuk tanggal ini setelah dihapus dari pengajuan:
+                            </p>
+                            
+                            <div class="mt-4 space-y-3">
+                                <label class="flex items-start gap-3 p-3 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50 transition">
+                                    <input type="radio" name="new_status" value="alpha" class="mt-0.5" required>
+                                    <div>
+                                        <div class="font-medium text-slate-900">Tidak Hadir</div>
+                                        <div class="text-xs text-slate-500">Tanggal ini dihitung sebagai tidak hadir (alpha)</div>
+                                    </div>
+                                </label>
+                                
+                                <label class="flex items-start gap-3 p-3 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50 transition">
+                                    <input type="radio" name="new_status" value="present" class="mt-0.5">
+                                    <div>
+                                        <div class="font-medium text-slate-900">Hadir</div>
+                                        <div class="text-xs text-slate-500">Karyawan sebenarnya hadir/masuk kerja</div>
+                                    </div>
+                                </label>
+                                
+                                <label class="flex items-start gap-3 p-3 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50 transition">
+                                    <input type="radio" name="new_status" value="delete" class="mt-0.5">
+                                    <div>
+                                        <div class="font-medium text-slate-900">Hapus Data Absensi</div>
+                                        <div class="text-xs text-slate-500">Hapus record attendance untuk tanggal ini (jika ada)</div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex gap-3 px-6 py-4 bg-slate-50 rounded-b-2xl">
+                    <button type="button" onclick="closeRemoveDateModal()" class="btn-secondary flex-1">Batal</button>
+                    <button type="submit" class="btn-primary flex-1 bg-blue-600 hover:bg-blue-700">Proses</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openRemoveDateModal(date, label) {
+            document.getElementById('removeDate').value = date;
+            document.getElementById('removeDateLabel').textContent = label;
+            document.getElementById('removeDateModal').classList.remove('hidden');
+            // Reset radio selection
+            document.querySelectorAll('input[name="new_status"]').forEach(radio => radio.checked = false);
+        }
+
+        function closeRemoveDateModal() {
+            document.getElementById('removeDateModal').classList.add('hidden');
+        }
+
+        // Close on Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeRemoveDateModal();
+        });
+    </script>
 </x-app-layout>
