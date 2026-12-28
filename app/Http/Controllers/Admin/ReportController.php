@@ -104,7 +104,7 @@ class ReportController extends Controller
         [$periodStart, $periodEnd] = AttendanceDetailService::period($label);
 
         // Filter dari kartu ringkasan yang diklik (nama key summary); default semua hari
-        $filters = ['semua', 'absen', 'hadir_kerja', 'hadir_libur', 'dinas', 'izin', 'terlambat', 'tepat', 'tanpa', 'tidak_pulang', 'libur', 'payroll', 'lembur_jam'];
+        $filters = ['semua', 'absen', 'hadir_kerja', 'hadir_libur', 'dinas', 'izin', 'cuti', 'sakit', 'terlambat', 'tepat', 'tanpa', 'tidak_pulang', 'libur', 'payroll', 'lembur_jam'];
         $filter = in_array($request->query('filter'), $filters, true) ? $request->query('filter') : 'semua';
         // Semua tanggal dalam periode ditampilkan, termasuk yang belum absen/masa depan
         $result = $detail->build($employee, $periodStart, $filter, $periodEnd, includeFuture: true);
@@ -245,7 +245,7 @@ class ReportController extends Controller
             'employee' => $employee,
             'attendance' => $attendance->load(['branch', 'editor']),
             'month' => $this->attendanceMonth($request, $attendance),
-            'filter' => in_array($request->query('filter'), ['semua', 'hadir_kerja', 'hadir_libur', 'dinas', 'izin', 'terlambat', 'tepat', 'tanpa', 'tidak_pulang', 'libur', 'payroll', 'lembur_jam'], true) ? $request->query('filter') : 'semua',
+            'filter' => in_array($request->query('filter'), ['semua', 'hadir_kerja', 'hadir_libur', 'dinas', 'izin', 'cuti', 'sakit', 'terlambat', 'tepat', 'tanpa', 'tidak_pulang', 'libur', 'payroll', 'lembur_jam'], true) ? $request->query('filter') : 'semua',
             'statuses' => [
                 Attendance::STATUS_ON_TIME => 'Tepat waktu',
                 Attendance::STATUS_LATE => 'Terlambat',
@@ -276,7 +276,7 @@ class ReportController extends Controller
             'approval_note' => ['nullable', 'string', 'max:255'],
             'edit_reason' => ['required', 'string', 'min:5', 'max:255'],
             'month' => ['nullable', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
-            'filter' => ['nullable', 'in:semua,hadir_kerja,hadir_libur,dinas,izin,terlambat,tepat,tanpa,tidak_pulang,libur,payroll,lembur_jam'],
+            'filter' => ['nullable', 'in:semua,hadir_kerja,hadir_libur,dinas,izin,cuti,sakit,terlambat,tepat,tanpa,tidak_pulang,libur,payroll,lembur_jam'],
         ], [
             'check_out_at.after_or_equal' => 'Jam pulang harus sama atau setelah jam masuk.',
             'edit_reason.required' => 'Alasan perubahan wajib diisi.',

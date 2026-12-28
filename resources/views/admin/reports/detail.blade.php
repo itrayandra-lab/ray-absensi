@@ -55,7 +55,9 @@
                     'hadir_kerja' => ['Masuk hari kerja', 'text-emerald-600'],
                     'hadir_libur' => ['Masuk hari libur', 'text-indigo-600'],
                     'dinas' => ['Luar kota', 'text-sky-600'],
-                    'izin' => ['Izin & sakit', 'text-violet-600'],
+                    'izin' => ['Izin & Cuti & Sakit', 'text-violet-600'],
+                    'cuti' => ['Cuti', 'text-purple-600'],
+                    'sakit' => ['Sakit', 'text-red-600'],
                     'terlambat' => ['Jumlah telat', 'text-amber-600'],
                     'tepat' => ['Tepat waktu', 'text-teal-600'],
                     'tanpa' => ['Tidak hadir', 'text-rose-600'],
@@ -106,6 +108,7 @@
                                 <td class="whitespace-nowrap">{{ $day['date']->translatedFormat('D, d M Y') }}</td>
                                 <td>
                                     <span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $missingCheckout ? $tones['amber'] : ($tones[$day['tone']] ?? $tones['slate']) }}" @if ($missingCheckout) title="Tidak pulang: jam pulang belum tercatat" @endif>{{ $day['kehadiran'] }}</span>
+                                    @if (! empty($day['destination']))<span class="block text-xs text-slate-500">{{ $day['destination'] }}</span>@endif
                                 </td>
                                 <td class="whitespace-nowrap text-xs {{ $day['ketepatan'] === 'Terlambat' ? 'font-semibold text-amber-600' : 'text-slate-600' }}">{{ $day['ketepatan'] ?? '–' }}</td>
                                 <td class="tabular-nums">{{ $day['in'] ?? '–' }}</td>

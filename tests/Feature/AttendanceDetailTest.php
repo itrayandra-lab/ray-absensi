@@ -76,6 +76,51 @@ class AttendanceDetailTest extends TestCase
             ->assertSee('17:05');
     }
 
+    public function test_detail_labels_and_counts_trip_and_leave_days_even_when_punched(): void
+    {
+        $employee = $this->employee('E009');
+        \App\Models\BusinessTrip::create([
+            'employee_id' => $employee->id, 'start_date' => '2026-12-01', 'end_date' => '2026-12-02',
+            'destination' => 'Bandung', 'status' => 'approved',
+        ]);
+        \App\Models\LeaveRequest::create([
+            'employee_id' => $employee->id, 'type' => 'sakit', 'start_date' => '2026-12-03', 'end_date' => '2026-12-03', 'status' => 'approved',
+        ]);
+        \App\Models\LeaveRequest::create([
+            'employee_id' => $employee->id, 'type' => 'cuti', 'start_date' => '2026-12-04', 'end_date' => '2026-12-04', 'status' => 'approved',
+        ]);
+        // Tetap ada absen (status on_time, mis. hasil impor) di hari dinas & sakit
+        foreach (['2026-12-01', '2026-12-02', '2026-12-03'] as $date) {
+            Attendance::create([
+                'employee_id' => $employee->id, 'branch_id' => $this->branch->id, 'work_date' => $date,
+                'check_in_at' => "{$date} 08:00:00", 'check_out_at' => "{$date} 17:00:00",
+                'status' => Attendance::STATUS_ON_TIME, 'approval_status' => Attendance::APPROVAL_APPROVED,
+            ]);
+        }
+
+        [$start, $end] = \App\Services\AttendanceDetailService::period(\Illuminate\Support\Carbon::createFromFormat('Y-m', '2026-12')->startOfMonth());
+        $result = app(\App\Services\AttendanceDetailService::class)->build($employee, $start, 'semua', $end, includeFuture: true);
+        $byDate = collect($result['days'])->keyBy(fn ($d) => $d['date']->toDateString());
+
+        $this->assertSame('Dinas', $byDate['2026-12-01']['kehadiran']);
+        $this->assertSame('Bandung', $byDate['2026-12-01']['destination']);
+        $this->assertSame('Sakit', $byDate['2026-12-03']['kehadiran']);
+        $this->assertSame('Cuti', $byDate['2026-12-04']['kehadiran']);
+        $this->assertSame(2, $result['summary']['dinas']);
+        $this->assertSame(2, $result['summary']['izin']);
+        $this->assertSame(1, $result['summary']['sakit']);
+        $this->assertSame(1, $result['summary']['cuti']);
+        $this->assertSame(0, $result['summary']['tepat']); // hari dinas/sakit tidak ikut ketepatan
+
+        $this->actingAs($this->admin(['reports.view', 'reports.detail']))
+            ->get(route('admin.reports.detail', ['employee' => $employee, 'month' => '2026-12']))
+            ->assertOk()
+            ->assertSee('Dinas')
+            ->assertSee('Bandung')
+            ->assertSee('Sakit')
+            ->assertSee('Cuti');
+    }
+
     public function test_branch_admin_cannot_open_employee_from_other_branch(): void
     {
         $other = Branch::create(['company_id' => $this->company->id, 'name' => 'Kantor B', 'latitude' => -6.3, 'longitude' => 106.9, 'radius_meter' => 100]);

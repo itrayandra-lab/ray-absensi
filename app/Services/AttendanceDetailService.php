@@ -95,7 +95,7 @@ class AttendanceDetailService
         $schedule = $employee->workSchedule;
         $days = [];
         $summary = [
-            'hadir' => 0, 'hadir_kerja' => 0, 'hadir_libur' => 0, 'terlambat' => 0, 'tepat' => 0, 'dinas' => 0, 'izin' => 0, 'tanpa' => 0,
+            'hadir' => 0, 'hadir_kerja' => 0, 'hadir_libur' => 0, 'terlambat' => 0, 'tepat' => 0, 'dinas' => 0, 'izin' => 0, 'cuti' => 0, 'sakit' => 0, 'tanpa' => 0,
             'libur' => 0, 'tidak_masuk' => 0, 'tidak_pulang' => 0,
             'payroll' => 0, 'lembur_jam' => 0.0,
         ];
@@ -112,23 +112,24 @@ class AttendanceDetailService
             $leave = $leaves->first(fn ($l) => $l->coversDate($d));
             $hasPunch = (bool) ($record?->check_in_at || $record?->check_out_at);
             $offDay = (bool) $holiday || ! $rule;
-            $isDinas = $hasPunch && $record->status === Attendance::STATUS_DINAS;
+            // Hari dinas adalah hari yang tercakup trip approved, meskipun karyawan tetap
+            // check-in (mis. data impor berstatus on_time) — sama seperti rekap outside.
+            $isDinas = (bool) $trip || ($hasPunch && $record->status === Attendance::STATUS_DINAS);
 
             [$kehadiran, $tone] = match (true) {
                 $isDinas => ['Dinas', 'sky'],
+                (bool) $leave => [LeaveRequest::TYPES[$leave->type] ?? 'Izin', 'violet'],
                 $hasPunch && $offDay => ['Hadir · libur', 'indigo'],
                 $hasPunch => ['Hadir', 'emerald'],
                 (bool) $holiday => ['Libur · '.$holiday->name, 'slate'],
-                (bool) $trip => ['Dinas', 'sky'],
-                (bool) $leave => [LeaveRequest::TYPES[$leave->type] ?? 'Izin', 'violet'],
                 ! $rule => ['Libur', 'slate'],
                 $d->isSameDay($today) => ['Belum absen', 'amber'],
                 $d->gt($today) => ['Belum absen', 'amber'],
                 default => ['Tidak Hadir', 'rose'],
             };
 
-            // Ketepatan hanya untuk hari hadir (bukan dinas, bukan hari libur)
-            $ketepatan = $hasPunch && ! $isDinas
+            // Ketepatan hanya untuk hari hadir biasa (bukan dinas/cuti/izin/sakit)
+            $ketepatan = $hasPunch && ! $isDinas && ! $leave
                 ? ($record->status === Attendance::STATUS_LATE ? 'Terlambat' : 'Tepat waktu')
                 : null;
 
@@ -149,10 +150,8 @@ class AttendanceDetailService
             if ($record?->check_in_at) {
                 $summary['hadir']++;
                 ($offDay) ? $summary['hadir_libur']++ : $summary['hadir_kerja']++;
-                if ($record->status === Attendance::STATUS_LATE) {
-                    $summary['terlambat']++;
-                } elseif (! $isDinas) {
-                    $summary['tepat']++;
+                if (! $isDinas && ! $leave) {
+                    ($record->status === Attendance::STATUS_LATE) ? $summary['terlambat']++ : $summary['tepat']++;
                 }
             }
             if ($offDay && ! $d->gt($today)) {
@@ -164,13 +163,19 @@ class AttendanceDetailService
             if ($record?->check_in_at && ! $record->check_out_at && ! $d->isSameDay($today)) {
                 $summary['tidak_pulang']++;
             }
-            if ($isDinas) {
+            // Dinas/cuti/izin/sakit dihitung dari cakupan pengajuan approved, walau ada absen.
+            if ($isDinas && ! $d->gt($today)) {
                 $summary['dinas']++;
-            } elseif (! $record?->check_in_at && $trip && ! $d->gt($today)) {
-                $summary['dinas']++;
-            } elseif (! $record?->check_in_at && $leave && ! $d->gt($today)) {
+            }
+            if ($leave && ! $d->gt($today)) {
                 $summary['izin']++;
-            } elseif (! $record?->check_in_at && $rule && ! $holiday && $d->lt($today)) {
+                if ($leave->type === 'cuti') {
+                    $summary['cuti']++;
+                } elseif ($leave->type === 'sakit') {
+                    $summary['sakit']++;
+                }
+            }
+            if (! $record?->check_in_at && ! $isDinas && ! $leave && $rule && ! $holiday && $d->lt($today)) {
                 $summary['tanpa']++;
             }
             $summary['payroll'] += $payroll;
@@ -208,6 +213,8 @@ class AttendanceDetailService
                 'noPunch' => $isNoPunch,
                 'hasPunch' => $hasPunch,
                 'leave_type' => $leave?->type,
+                'dinas' => $isDinas,
+                'destination' => $trip?->destination,
             ];
 
             // Filter kartu ringkasan di halaman detail report: tiap key summary
@@ -217,10 +224,12 @@ class AttendanceDetailService
                 'tanpa' => $isNoPunch,
                 'hadir_kerja' => (bool) $record?->check_in_at && ! $offDay,
                 'hadir_libur' => (bool) $record?->check_in_at && $offDay,
-                'dinas' => $isDinas || (! $record?->check_in_at && $trip),
-                'izin' => ! $record?->check_in_at && $leave,
-                'terlambat' => (bool) $record?->check_in_at && $record->status === Attendance::STATUS_LATE,
-                'tepat' => (bool) $record?->check_in_at && ! $isDinas && $record->status !== Attendance::STATUS_LATE,
+                'dinas' => $isDinas && ! $d->gt($today),
+                'izin' => (bool) $leave && ! $d->gt($today),
+                'cuti' => $leave?->type === 'cuti' && ! $d->gt($today),
+                'sakit' => $leave?->type === 'sakit' && ! $d->gt($today),
+                'terlambat' => (bool) $record?->check_in_at && ! $isDinas && ! $leave && $record->status === Attendance::STATUS_LATE,
+                'tepat' => (bool) $record?->check_in_at && ! $isDinas && ! $leave && $record->status !== Attendance::STATUS_LATE,
                 'tidak_pulang' => (bool) $record?->check_in_at && ! $record?->check_out_at && ! $d->isSameDay($today),
                 'libur' => $offDay,
                 'payroll' => $payroll > 0,
