@@ -145,7 +145,12 @@ class AttendanceDetailService
             };
 
             $ot = $overtimes->get($key, collect());
-            $otHours = round((float) $ot->sum(fn ($o) => (float) $o->hours), 2);
+            
+            // Hitung jam lembur berdasarkan aturan overtime calculation (hanya jika ada pengajuan)
+            $otHours = 0.0;
+            if ($ot->isNotEmpty()) {
+                $otHours = $this->calculateOvertimeWithRules($record, $d, $ot);
+            }
 
             if ($record?->check_in_at) {
                 $summary['hadir']++;
@@ -248,5 +253,61 @@ class AttendanceDetailService
         }
 
         return ['days' => $days, 'summary' => $summary];
+    }
+
+    /**
+     * Hitung jam lembur berdasarkan aturan overtime calculation.
+     * 
+     * Logika:
+     * - Hanya berlaku jika ada pengajuan lembur (OvertimeRequest) yang disetujui
+     * - Jam mulai lembur ditentukan dari aturan:
+     *   * Jika masuk TEPAT WAKTU (sebelum threshold): lembur mulai dari overtime_start_before
+     *   * Jika masuk TERLAMBAT (sesudah threshold): lembur mulai dari overtime_start_after
+     * - Jam selesai lembur dari check_out_at
+     * - Durasi = jam selesai - jam mulai (dari aturan)
+     */
+    private function calculateOvertimeWithRules(?Attendance $record, Carbon $date, $overtimeRequests): float
+    {
+        if (!$record || !$record->check_in_at || !$record->check_out_at) {
+            // Jika tidak ada absen, gunakan jam dari pengajuan
+            return round((float) $overtimeRequests->sum(fn ($o) => (float) $o->hours), 2);
+        }
+
+        // Ambil setting overtime calculation yang aktif
+        $setting = \App\Models\Overtime\OvertimeCalculationRule::where('is_active', true)->first();
+        if (!$setting) {
+            // Jika tidak ada setting, gunakan jam dari pengajuan
+            return round((float) $overtimeRequests->sum(fn ($o) => (float) $o->hours), 2);
+        }
+
+        // Parse waktu check-in
+        $checkInTime = $record->check_in_at->format('H:i:s');
+        $threshold = $setting->threshold_check_in->format('H:i:s');
+        
+        // Tentukan jam mulai lembur berdasarkan ketepatan masuk
+        // Tepat waktu (sebelum threshold) -> overtime_start_before
+        // Terlambat (sesudah threshold) -> overtime_start_after
+        $overtimeStart = ($checkInTime < $threshold) 
+            ? $setting->overtime_start_before->format('H:i:s')
+            : $setting->overtime_start_after->format('H:i:s');
+
+        // Jam selesai lembur dari check_out
+        $checkOutTime = $record->check_out_at;
+        $overtimeStartDt = Carbon::parse($date->format('Y-m-d') . ' ' . $overtimeStart);
+
+        // Handle case jika check out melewati tengah malam
+        if ($checkOutTime->format('H:i:s') < $overtimeStart) {
+            $overtimeStartDt = $overtimeStartDt->subDay();
+        }
+
+        // Jika check_out lebih awal dari jam mulai lembur, tidak ada lembur
+        if ($checkOutTime->lte($overtimeStartDt)) {
+            return 0.0;
+        }
+
+        // Hitung durasi lembur (dalam jam)
+        $overtimeMinutes = $overtimeStartDt->diffInMinutes($checkOutTime);
+        
+        return round($overtimeMinutes / 60, 2);
     }
 }

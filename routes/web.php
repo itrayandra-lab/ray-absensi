@@ -2,38 +2,39 @@
 
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AssessmentController as AdminAssessmentController;
-use App\Http\Controllers\AssessmentController;
-use App\Http\Controllers\LoanController;
-use App\Http\Controllers\PayslipController;
-use App\Http\Controllers\RecurringDeductionController;
-use App\Http\Controllers\PushTokenController;
-use App\Http\Controllers\KontakController;
-use App\Http\Controllers\ProfileChangeController;
 use App\Http\Controllers\Admin\AttendanceLockController;
-use App\Http\Controllers\Admin\CutoffSettingController;
-use App\Http\Controllers\Admin\SplController;
-use App\Http\Controllers\Admin\LocationEventController;
 use App\Http\Controllers\Admin\AttendanceLogController;
 use App\Http\Controllers\Admin\AttendanceReviewController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\CompanyController;
+use App\Http\Controllers\Admin\CutoffSettingController;
 use App\Http\Controllers\Admin\DivisionController;
+use App\Http\Controllers\Admin\EmployeeController;
 use App\Http\Controllers\Admin\HolidayController;
+use App\Http\Controllers\Admin\LocationEventController;
+use App\Http\Controllers\Admin\OvertimeCalculationController;
+use App\Http\Controllers\Admin\PositionController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RoleController;
-use App\Http\Controllers\Admin\WorkspaceMonitorController;
+use App\Http\Controllers\Admin\SplController;
 use App\Http\Controllers\Admin\SubmissionReviewController;
 use App\Http\Controllers\Admin\UserAccessController;
-use App\Http\Controllers\SubmissionController;
-use App\Http\Controllers\Admin\PositionController;
-use App\Http\Controllers\Admin\EmployeeController;
-use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\WorkScheduleController;
+use App\Http\Controllers\Admin\WorkspaceMonitorController;
+use App\Http\Controllers\AssessmentController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceFlowController;
 use App\Http\Controllers\AttendanceHistoryController;
 use App\Http\Controllers\KalenderController;
+use App\Http\Controllers\KontakController;
+use App\Http\Controllers\LoanController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PayslipController;
+use App\Http\Controllers\ProfileChangeController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PushTokenController;
+use App\Http\Controllers\RecurringDeductionController;
+use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\WorkspaceController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -285,6 +286,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
         Route::put('users/{user}', [UserAccessController::class, 'update'])->name('users.update');
         Route::put('users/{user}/employee', [UserAccessController::class, 'linkEmployee'])->middleware('permission:users.link_employee')->name('users.employee');
         Route::delete('users/{user}', [UserAccessController::class, 'destroy'])->middleware('permission:users.delete')->name('users.destroy');
+    });
+
+    // Pengaturan Overtime Calculation (Settings - Single Form)
+    Route::middleware('permission:master.manage')->group(function () {
+        Route::get('overtime-calculation', [OvertimeCalculationController::class, 'index'])->name('overtime-calculation.index');
+        Route::post('overtime-calculation', [OvertimeCalculationController::class, 'store'])->name('overtime-calculation.store');
+        Route::post('overtime-calculation/toggle', [OvertimeCalculationController::class, 'toggle'])->name('overtime-calculation.toggle');
     });
 
     // Role dan permission
