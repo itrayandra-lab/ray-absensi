@@ -149,7 +149,7 @@ class AttendanceDetailService
             // Hitung jam lembur berdasarkan aturan overtime calculation (hanya jika ada pengajuan)
             $otHours = 0.0;
             if ($ot->isNotEmpty()) {
-                $otHours = $this->calculateOvertimeWithRules($record, $d, $ot);
+                $otHours = $this->overtimeHours($record, $d, $ot);
             }
 
             if ($record?->check_in_at) {
@@ -257,7 +257,7 @@ class AttendanceDetailService
 
     /**
      * Hitung jam lembur berdasarkan aturan overtime calculation.
-     * 
+     *
      * Logika:
      * - Hanya berlaku jika ada pengajuan lembur (OvertimeRequest) yang disetujui
      * - Jam mulai lembur ditentukan dari aturan:
@@ -265,16 +265,18 @@ class AttendanceDetailService
      *   * Jika masuk TERLAMBAT (sesudah threshold): lembur mulai dari overtime_start_after
      * - Jam selesai lembur dari check_out_at
      * - Durasi = jam selesai - jam mulai (dari aturan)
+     *
+     * Dipakai juga oleh log/Excel absensi agar angkanya sama dengan detail report.
      */
-    private function calculateOvertimeWithRules(?Attendance $record, Carbon $date, $overtimeRequests): float
+    public function overtimeHours(?Attendance $record, Carbon $date, $overtimeRequests, $setting = null): float
     {
         if (!$record || !$record->check_in_at || !$record->check_out_at) {
             // Jika tidak ada absen, gunakan jam dari pengajuan
             return round((float) $overtimeRequests->sum(fn ($o) => (float) $o->hours), 2);
         }
 
-        // Ambil setting overtime calculation yang aktif
-        $setting = \App\Models\Overtime\OvertimeCalculationRule::where('is_active', true)->first();
+        // Ambil setting overtime calculation yang aktif (bisa di-inject untuk menghindari query berulang)
+        $setting ??= \App\Models\Overtime\OvertimeCalculationRule::where('is_active', true)->first();
         if (!$setting) {
             // Jika tidak ada setting, gunakan jam dari pengajuan
             return round((float) $overtimeRequests->sum(fn ($o) => (float) $o->hours), 2);

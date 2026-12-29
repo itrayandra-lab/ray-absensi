@@ -96,11 +96,25 @@
                                         \App\Models\Attendance::STATUS_DINAS => ['Dinas', 'text-sky-700 bg-sky-50'],
                                         default => ['Tepat waktu', 'text-emerald-700 bg-emerald-50'],
                                     };
+                                    $rule = $log->employee->workSchedule?->dayRule($log->work_date->dayOfWeekIso);
+                                    $isHoliday = ($holidays ?? collect())->contains(fn ($h) => $h->date->isSameDay($log->work_date)
+                                        && ($h->branch_id === null || $h->branch_id === $log->branch_id));
+                                    $isDayOff = $log->employee->workSchedule && ($isHoliday || ! $rule);
+                                    $ot = ($overtimes ?? collect())->get($log->employee_id.'|'.$log->work_date->toDateString());
                                 @endphp
                                 <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $statusText[1] }}">{{ $statusText[0] }}</span>
+                                @if ($isDayOff)
+                                    <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold text-indigo-700 bg-indigo-50">Day Off</span>
+                                @endif
                                 @if ($log->check_in_at && $log->check_out_at && $log->check_out_at->gte($log->check_in_at))
                                     @php $menit = (int) $log->check_in_at->diffInMinutes($log->check_out_at); @endphp
                                     <div class="mt-1 font-mono text-xs text-slate-600">Kerja {{ intdiv($menit, 60) }}j {{ str_pad($menit % 60, 2, '0', STR_PAD_LEFT) }}m</div>
+                                @endif
+                                @if ($ot)
+                                    <div class="mt-1 font-mono text-xs text-violet-700">Lembur {{ rtrim(rtrim(number_format($ot['hours'], 2), '0'), '.') }} jam{{ $ot['start'] ? ' · '.$ot['start'].'–'.$ot['end'] : '' }}</div>
+                                    @if ($ot['spl'])
+                                        <div class="text-[11px] text-slate-500">{{ $ot['spl'] }}</div>
+                                    @endif
                                 @endif
                                 <div class="mt-1 max-w-xs text-xs">
                                 @if ($log->flag_out_of_radius) <div class="text-rose-600">Di luar radius</div> @endif

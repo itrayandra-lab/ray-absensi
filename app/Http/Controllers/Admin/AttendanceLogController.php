@@ -8,6 +8,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\AttendanceLock;
 use App\Models\Branch;
+use App\Models\Holiday;
+use App\Models\OvertimeRequest;
+use App\Models\Overtime\OvertimeCalculationRule;
+use App\Services\AttendanceDetailService;
 use Illuminate\Http\RedirectResponse;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -29,9 +33,32 @@ class AttendanceLogController extends Controller
     public function index(Request $request): View
     {
         $f = $this->filtered($request);
+        $logs = ListQuery::paginate($f['query'], $request);
+
+        // Hari libur dan lembur approved untuk baris yang sedang tampil (day-off & jam lembur di tabel)
+        $holidays = Holiday::whereDate('date', '>=', $f['from']->toDateString())->whereDate('date', '<=', $f['to']->toDateString())->get();
+        $overtimeGroups = OvertimeRequest::where('status', 'approved')
+            ->whereDate('work_date', '>=', $f['from']->toDateString())->whereDate('work_date', '<=', $f['to']->toDateString())
+            ->whereIn('employee_id', $logs->pluck('employee_id')->unique())->get()
+            ->groupBy(fn (OvertimeRequest $o) => $o->employee_id.'|'.$o->work_date->toDateString());
+
+        $otCalc = new AttendanceDetailService();
+        $activeOtRule = OvertimeCalculationRule::where('is_active', true)->first();
+        $logsByKey = $logs->keyBy(fn ($log) => $log->employee_id.'|'.$log->work_date->toDateString());
+        $overtimes = $overtimeGroups->map(function ($rows, $key) use ($logsByKey, $otCalc, $activeOtRule) {
+            $log = $logsByKey->get($key);
+            $hours = $otCalc->overtimeHours($log, $log?->work_date ?? $rows->first()->work_date, $rows, $activeOtRule);
+
+            return [
+                'hours' => $hours,
+                'start' => $rows->first()->start_time ? substr($rows->first()->start_time, 0, 5) : null,
+                'end' => $rows->first()->end_time ? substr($rows->first()->end_time, 0, 5) : null,
+                'spl' => $rows->firstWhere('spl_number')?->spl_number,
+            ];
+        })->filter(fn ($row) => $row['hours'] > 0);
 
         return view('admin.logs.index', [
-            'logs' => ListQuery::paginate($f['query'], $request),
+            'logs' => $logs,
             'from' => $f['from'],
             'to' => $f['to'],
             'branchId' => $f['branchId'],
@@ -39,6 +66,8 @@ class AttendanceLogController extends Controller
             'status' => $f['status'],
             'statuses' => self::STATUSES,
             'q' => $f['q'],
+            'holidays' => $holidays,
+            'overtimes' => $overtimes,
         ]);
     }
 

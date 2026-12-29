@@ -4,7 +4,11 @@ namespace App\Exports;
 
 use App\Models\Attendance;
 use App\Models\BusinessTrip;
+use App\Models\Holiday;
 use App\Models\LeaveRequest;
+use App\Models\OvertimeRequest;
+use App\Models\Overtime\OvertimeCalculationRule;
+use App\Services\AttendanceDetailService;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -19,7 +23,7 @@ class AttendanceLogExport implements FromArray, WithHeadings, WithTitle
 
     public function headings(): array
     {
-        return ['Tanggal', 'ID karyawan', 'Nama', 'Perusahaan', 'Cabang', 'Jadwal Masuk', 'Jam Masuk', 'Jadwal Pulang', 'Jam Pulang', 'Durasi Kerja', 'Izin / Cuti / Dinas', 'Status', 'Keterangan'];
+        return ['Tanggal', 'ID karyawan', 'Nama', 'Perusahaan', 'Cabang', 'Jadwal Masuk', 'Jam Masuk', 'Jadwal Pulang', 'Jam Pulang', 'Durasi Kerja', 'Jenis Hari', 'Jam Lembur (jam)', 'Izin / Cuti / Dinas', 'Status', 'Keterangan'];
     }
 
     public function array(): array
@@ -37,7 +41,16 @@ class AttendanceLogExport implements FromArray, WithHeadings, WithTitle
         $trips = BusinessTrip::whereIn('employee_id', $ids)->where('status', 'approved')
             ->whereDate('start_date', '<=', $days->max())->whereDate('end_date', '>=', $days->min())->get();
 
-        return $logs->map(function (Attendance $log) use ($leaves, $trips) {
+        // Lembur approved per karyawan+tanggal, dimuat sekali untuk semua baris
+        $overtimeGroups = OvertimeRequest::whereIn('employee_id', $ids)->where('status', 'approved')
+            ->whereDate('work_date', '>=', $days->min())->whereDate('work_date', '<=', $days->max())->get()
+            ->groupBy(fn (OvertimeRequest $o) => $o->employee_id.'|'.$o->work_date->toDateString());
+
+        $holidays = Holiday::whereDate('date', '>=', $days->min())->whereDate('date', '<=', $days->max())->get();
+        $otCalc = new AttendanceDetailService();
+        $activeOtRule = OvertimeCalculationRule::where('is_active', true)->first();
+
+        return $logs->map(function (Attendance $log) use ($leaves, $trips, $overtimeGroups, $holidays, $otCalc, $activeOtRule) {
             $durasi = '';
             if ($log->check_in_at && $log->check_out_at && $log->check_out_at->gte($log->check_in_at)) {
                 $menit = (int) $log->check_in_at->diffInMinutes($log->check_out_at);
@@ -60,6 +73,17 @@ class AttendanceLogExport implements FromArray, WithHeadings, WithTitle
             $jadwalMasuk = $rule ? substr($rule->start_time, 0, 5) : ($schedule ? 'Libur' : '-');
             $jadwalPulang = $rule ? substr($rule->end_time, 0, 5) : ($schedule ? 'Libur' : '-');
 
+            // Day off = hari libur (nasional/cabang absen) atau hari tanpa jadwal kerja; sama seperti detail report
+            $isHoliday = $holidays->contains(fn (Holiday $h) => $h->date->isSameDay($log->work_date)
+                && ($h->branch_id === null || $h->branch_id === $log->branch_id));
+            $jenisHari = ! $schedule ? '-' : (($isHoliday || ! $rule) ? 'Day Off' : 'Hari Kerja');
+            $otGroup = $overtimeGroups->get($log->employee_id.'|'.$log->work_date->toDateString());
+            $jamLembur = null;
+            if ($otGroup) {
+                $jamLembur = $otCalc->overtimeHours($log, $log->work_date, $otGroup, $activeOtRule);
+                $jamLembur = $jamLembur > 0 ? $jamLembur : null;
+            }
+
             $izin = collect()
                 ->merge($leaves->where('employee_id', $log->employee_id)
                     ->filter(fn (LeaveRequest $l) => $l->coversDate($log->work_date))
@@ -81,6 +105,8 @@ class AttendanceLogExport implements FromArray, WithHeadings, WithTitle
                 $jadwalPulang,
                 $log->check_out_at?->format('H:i'),
                 $durasi,
+                $jenisHari,
+                $jamLembur,
                 $izin,
                 match ($log->status) {
                     Attendance::STATUS_LATE => 'Terlambat',
