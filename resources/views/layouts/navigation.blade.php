@@ -29,6 +29,9 @@
             @canany(['submissions.review', 'overtime.review'])
                 <x-nav-item :href="route('admin.pengajuan.index')" icon="inbox" :active="request()->routeIs('admin.pengajuan.*')" :badge="$pendingSubmissions ?? 0">Persetujuan</x-nav-item>
             @endcan
+            @can('profil.approve')
+                <x-nav-item :href="route('admin.profile-changes.index')" icon="users" :active="request()->routeIs('admin.profile-changes.*')" :badge="$pendingProfileChanges ?? 0">Persetujuan Perubahan Data</x-nav-item>
+            @endcan
             @can('spl.view')
                 <x-nav-item :href="route('admin.spl.index')" icon="clipboard" :active="request()->routeIs('admin.spl.*')">Surat Perintah Lembur</x-nav-item>
             @endcan
@@ -103,6 +106,9 @@
             @endcan
             @can('roles.manage')
                 <x-nav-item :href="route('admin.roles.index')" icon="briefcase" :active="request()->routeIs('admin.roles.*')">Role &amp; Hak Akses</x-nav-item>
+            @endcan
+            @can('users.manage')
+                <x-nav-item :href="route('admin.whatsapp-verifications.index')" icon="check" :active="request()->routeIs('admin.whatsapp-verifications.*')">Verifikasi WhatsApp</x-nav-item>
             @endcan
         @endif
     </nav>

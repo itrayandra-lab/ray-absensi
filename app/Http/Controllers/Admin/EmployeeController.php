@@ -136,12 +136,7 @@ class EmployeeController extends Controller
             $employee->permittedBranches()->sync($data['branch_ids']);
 
 
-            if (! $employee->user_id) {
-                // Saat edit, akun opsional: dibuat hanya kalau email login diisi
-                if (! empty($data['login_email'])) {
-                    $employee->update(['user_id' => $this->createAccount($data)->id]);
-                }
-            } else {
+            if ($employee->user_id) {
                 // Username mengikuti ID karyawan. Dilewati kalau sudah dipakai akun lain, supaya edit data tidak terblokir.
                 $taken = User::where('username', $data['employee_code'])->where('id', '!=', $employee->user_id)->exists();
                 if (! $taken) {
@@ -223,14 +218,18 @@ class EmployeeController extends Controller
         return $attributes;
     }
 
-    /** Akun user karyawan: username = ID karyawan. Tanpa password awal, diisi acak (login lewat SSO atau reset password). */
+    /**
+     * Akun user karyawan: username = ID karyawan, dibuat otomatis saat karyawan baru ditambahkan
+     * dan muncul di Pengguna & Akses. Email tidak diisi dari form karyawan dan password awal
+     * tidak dibuat di sini (acak; karyawan masuk lewat SSO atau reset password).
+     */
     private function createAccount(array $data): User
     {
         return User::create([
             'name' => $data['name'],
-            'email' => $data['login_email'],
+            'email' => null,
             'username' => $data['employee_code'],
-            'password' => $data['password'] ?? Str::random(40),
+            'password' => Str::random(40),
             'role' => User::ROLE_EMPLOYEE,
         ]);
     }
@@ -272,10 +271,6 @@ class EmployeeController extends Controller
             'work_schedule_id' => ['nullable', 'exists:work_schedules,id'],
             'position_id' => ['nullable', 'exists:positions,id'],
 
-            // Akun login (opsional)
-            'login_email' => ['nullable', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['nullable', 'required_with:login_email', 'string', 'min:8'],
-
         ]);
 
         // Cabang utama selalu boleh dipakai absen. Bebas lokasi mengabaikan daftar cabang absen.
@@ -287,7 +282,7 @@ class EmployeeController extends Controller
         $scope = $this->branchScope($request);
         abort_if($scope && ! in_array($scope, $data['branch_ids'], true), 403, 'Cabang Anda harus termasuk cabang absen karyawan ini.');
 
-        foreach (['division_id', 'email', 'phone', 'join_date', 'birth_date', 'work_schedule_id', 'position_id', 'login_email', 'password'] as $key) {
+        foreach (['division_id', 'email', 'phone', 'join_date', 'birth_date', 'work_schedule_id', 'position_id'] as $key) {
             $data[$key] = $data[$key] ?? null;
         }
         return $data;

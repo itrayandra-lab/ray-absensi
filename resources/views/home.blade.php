@@ -130,4 +130,7 @@
             @include('partials.menu-grid', ['groups' => $groups])
         @endunless
     </div>
+
+    {{-- Popup verifikasi nomor WhatsApp sebulan sekali (OTP WAHA) --}}
+    @include('profile.partials.whatsapp-otp-modal')
 </x-app-layout>

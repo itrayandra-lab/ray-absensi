@@ -10,7 +10,10 @@
                 <div class="alert-error">@foreach ($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>
             @endif
 
-            <form method="POST" action="{{ route('admin.users.update', $user) }}" class="card p-5 sm:p-6 space-y-6">
+            <form method="POST" action="{{ route('admin.users.update', $user) }}" class="card p-5 sm:p-6 space-y-6"
+                x-data="{ submitting: false, createSso: {{ old('create_sso', true) ? 'true' : 'false' }}, password: '', submitLabel() { return this.submitting ? (this.createSso && this.password.length >= 8 ? 'Membuat akun SSO...' : 'Menyimpan...') : 'Simpan akses'; } }"
+                x-init="window.addEventListener('pageshow', () => submitting = false)"
+                @submit="if (submitting) { $event.preventDefault(); } else { submitting = true; }">
                 @csrf
                 @method('PUT')
 
@@ -42,14 +45,46 @@
 
                 <div class="space-y-3 border-t border-slate-100 pt-5">
                     <p class="label">Reset password</p>
-                    <input type="password" name="password" placeholder="Password baru (kosongkan jika tidak diubah)" class="input" autocomplete="new-password">
+                    <input type="password" name="password" x-model="password" placeholder="Password baru (kosongkan jika tidak diubah)" class="input" autocomplete="new-password">
                     <input type="password" name="password_confirmation" placeholder="Ulangi password baru" class="input" autocomplete="new-password">
                     <p class="hint">Minimal 8 karakter. Sampaikan password baru ke pengguna lewat jalur yang aman.</p>
+
+                    @php
+                        $ssoEmployeeId = $user->employee?->employee_code ?? $user->username;
+                        $ssoEmail = $user->email ?? $user->employee?->email ?? ($ssoEmployeeId ? "{$ssoEmployeeId}@rayandra.com" : null);
+                        $ssoEmailAuto = ! $user->email && ! $user->employee?->email && $ssoEmployeeId;
+                    @endphp
+                    @if ($user->sso_sub)
+                        <p class="hint">Sudah terhubung ke SSO Raycorp<span class="text-slate-400"> (sub: {{ $user->sso_sub }})</span>. User bisa langsung login ke SSO Raycorp dengan ID karyawan + password SSO-nya.</p>
+                    @elseif (! ($ssoConfigured ?? false))
+                        <p class="text-sm text-amber-700">Integrasi SSO Raycorp belum dikonfigurasi di server (SSO_BASE_URL / SSO_API_CLIENT_ID / SSO_API_CLIENT_SECRET). Hubungi admin sistem.</p>
+                    @elseif ($ssoEmployeeId)
+                        <label class="inline-flex cursor-pointer items-start gap-2">
+                            <input type="checkbox" name="create_sso" value="1" x-model="createSso" @checked(old('create_sso', true)) class="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                            <span>
+                                <span class="text-sm font-medium text-slate-800">Buat akun SSO Raycorp dengan password ini</span>
+                                <span class="hint block">
+                                    Nama: <span class="font-medium">{{ $user->employee?->name ?? $user->name }}</span> ·
+                                    ID karyawan / username: <span class="font-medium">{{ $ssoEmployeeId }}</span> ·
+                                    Email: <span class="font-medium">{{ $ssoEmail }}</span>@if ($ssoEmailAuto) (otomatis dibuat) @endif
+                                </span>
+                                <span class="hint block">Tinggal isi password di atas — password itu memperbarui password di aplikasi ini sekaligus dipakai membuat akun SSO. User login ke SSO hanya dengan ID karyawan + password ini (email tidak bisa dipakai login).</span>
+                            </span>
+                        </label>
+                    @else
+                        <p class="hint">Akun ini belum punya ID karyawan/username, jadi akun SSO belum bisa dibuat otomatis. Hubungkan dulu ke data karyawan di bawah.</p>
+                    @endif
                 </div>
 
                 <div class="flex gap-3">
-                    <button class="btn-primary">Simpan akses</button>
-                    <a href="{{ route('admin.users.index') }}" class="btn-secondary">Batal</a>
+                    <button type="submit" class="btn-primary inline-flex items-center gap-2" :disabled="submitting" :aria-busy="submitting" :class="submitting && 'opacity-70'">
+                        <svg x-show="submitting" x-cloak class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                        </svg>
+                        <span x-text="submitLabel()">Simpan akses</span>
+                    </button>
+                    <a href="{{ route('admin.users.index') }}" class="btn-secondary" x-show="!submitting">Batal</a>
                 </div>
             </form>
 

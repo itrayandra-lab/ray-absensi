@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Division;
 use App\Models\Position;
 use App\Models\ProfileChangeRequest;
+use App\Support\ListQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -72,36 +73,60 @@ class ProfileChangeController extends Controller
         return $this->submit($request, ProfileChangeRequest::SECTION_EMPLOYEE);
     }
 
-    /** Daftar pengajuan yang menunggu persetujuan (HR). */
+    /** Daftar pengajuan perubahan data (HR): tabel dengan pencarian, filter status/bagian, dan pagination. */
     public function index(Request $request): View
     {
         $canSensitive = $request->user()->can('employees.sensitive');
+        $status = in_array($request->query('status'), ['pending', 'approved', 'rejected', 'all'], true)
+            ? $request->query('status') : 'pending';
+        $section = in_array($request->query('section'), array_keys(ProfileChangeRequest::FIELDS), true)
+            ? $request->query('section') : '';
 
-        $items = ProfileChangeRequest::with(['employee', 'requester'])
-            ->pending()
-            ->oldest()
-            ->get()
-            ->map(function (ProfileChangeRequest $r) use ($canSensitive) {
-                $fields = ProfileChangeRequest::FIELDS[$r->section];
-                $rows = [];
-                foreach ($r->changes as $field => $new) {
-                    $hidden = in_array($field, ProfileChangeRequest::SENSITIVE, true) && ! $canSensitive;
-                    $old = $r->employee->{$field};
-                    $rows[] = [
-                        $fields[$field] ?? $field,
-                        $hidden ? '•••• (perlu izin)' : $this->display($field, $old),
-                        $hidden ? '•••• (perlu izin)' : $this->display($field, $new),
-                    ];
-                }
+        $scoped = fn () => ProfileChangeRequest::query()
+            ->when($section, fn ($q) => $q->where('section', $section));
 
-                return [
-                    'model' => $r,
-                    'rows' => $rows,
-                    'locked' => $r->hasSensitiveChanges() && ! $canSensitive,
+        $statusCounts = ['pending' => 0, 'approved' => 0, 'rejected' => 0];
+        foreach (array_keys($statusCounts) as $s) {
+            $statusCounts[$s] = $scoped()->where('status', $s)->count();
+        }
+        $statusCounts['all'] = array_sum($statusCounts);
+
+        $query = $scoped()
+            ->with(['employee.branch', 'requester', 'reviewer'])
+            ->when($status !== 'all', fn ($q) => $q->where('status', $status))
+            // Yang paling lama menunggu didahulukan; status lain menampilkan yang terbaru
+            ->when($status === 'pending',
+                fn ($q) => $q->oldest()->orderBy('id'),
+                fn ($q) => $q->latest()->orderByDesc('id'));
+        $query = ListQuery::search($query, $request, ['employee.name', 'employee.employee_code', 'requester.name']);
+
+        $items = ListQuery::paginate($query, $request)->through(function (ProfileChangeRequest $r) use ($canSensitive) {
+            $fields = ProfileChangeRequest::FIELDS[$r->section] ?? [];
+            $rows = [];
+            foreach ($r->changes ?? [] as $field => $new) {
+                $hidden = in_array($field, ProfileChangeRequest::SENSITIVE, true) && ! $canSensitive;
+                $old = $r->employee->{$field};
+                $rows[] = [
+                    $fields[$field] ?? $field,
+                    $hidden ? '•••• (perlu izin)' : $this->display($field, $old),
+                    $hidden ? '•••• (perlu izin)' : $this->display($field, $new),
                 ];
-            });
+            }
 
-        return view('admin.profile-changes.index', compact('items'));
+            return [
+                'model' => $r,
+                'rows' => $rows,
+                'locked' => $r->hasSensitiveChanges() && ! $canSensitive,
+            ];
+        });
+
+        return view('admin.profile-changes.index', [
+            'items' => $items,
+            'status' => $status,
+            'section' => $section,
+            'statusCounts' => $statusCounts,
+            'sections' => ProfileChangeRequest::FIELDS,
+        ]);
     }
 
     public function approve(Request $request, ProfileChangeRequest $changeRequest): RedirectResponse

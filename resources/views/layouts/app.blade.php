@@ -26,7 +26,11 @@
         @php
             $pendingAttendance = 0;
             $pendingSubmissions = 0;
+            $pendingProfileChanges = 0;
             $authUser = auth()->user();
+            if ($authUser?->can('profil.approve')) {
+                $pendingProfileChanges = \App\Models\ProfileChangeRequest::where('status', \App\Models\ProfileChangeRequest::STATUS_PENDING)->count();
+            }
             if ($authUser?->isAdmin() && ($authUser->hasAllBranchAccess() || $authUser->branch_id)) {
                 $navBranch = $authUser->hasAllBranchAccess() ? null : $authUser->branch_id;
                 $pendingAttendance = \App\Models\Attendance::where('approval_status', \App\Models\Attendance::APPROVAL_PENDING)
@@ -45,7 +49,7 @@
 
             {{-- Sidebar desktop --}}
             <aside class="hidden lg:fixed lg:inset-y-0 lg:z-30 lg:flex lg:w-64 border-r border-slate-200/70">
-                <div class="w-full">@include('layouts.navigation', compact('pendingAttendance', 'pendingSubmissions'))</div>
+                <div class="w-full">@include('layouts.navigation', compact('pendingAttendance', 'pendingSubmissions', 'pendingProfileChanges'))</div>
             </aside>
 
             <div class="lg:pl-64">

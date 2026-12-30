@@ -47,11 +47,23 @@ return [
         'private_key_passphrase' => env('HUMORA_PRIVATE_KEY_PASSPHRASE'),
     ],
 
+    // WAHA (gateway WhatsApp): OTP verifikasi nomor karyawan. API key hanya di .env server.
+    'waha' => [
+        'base_url' => env('WAHA_BASE_URL', 'https://wa.raycorpgroup.com'),
+        'api_key' => env('WAHA_API_KEY'),
+        'session' => env('WAHA_SESSION', 'raynotif'),
+    ],
+
     'ssoraycorp' => [
         'issuer' => env('SSO_ISSUER', 'https://sso.rayandra.com'),
         'client_id' => env('SSO_CLIENT_ID'),
         'client_secret' => env('SSO_CLIENT_SECRET'),
         'redirect_uri' => env('SSO_REDIRECT_URI', env('APP_URL').'/auth/sso/callback'),
+        // CREATE USER via POST /api/users (lihat App\Services\SsoUserService).
+        // SSO_API_* hanya di .env server, fallback ke client OIDC di atas bila kosong.
+        'api_base_url' => env('SSO_BASE_URL', env('SSO_ISSUER')),
+        'api_client_id' => env('SSO_API_CLIENT_ID', env('SSO_CLIENT_ID')),
+        'api_client_secret' => env('SSO_API_CLIENT_SECRET', env('SSO_CLIENT_SECRET')),
     ],
 
 ];

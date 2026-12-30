@@ -48,14 +48,17 @@ class EmployeeAccountTest extends TestCase
         $this->assertTrue($user->hasRole(User::ROLE_EMPLOYEE));
     }
 
-    public function test_new_employee_account_keeps_login_email_when_given(): void
+    public function test_new_employee_account_ignores_login_email_and_password_from_the_form(): void
     {
+        // Email login dan password awal tidak dibuat di form karyawan lagi; akun dibuat
+        // otomatis dengan email kosong dan password acak (SSO / reset password).
         $this->actingAs($this->admin())->post(route('admin.employees.store'), $this->payload([
             'login_email' => 'budi@test.id', 'password' => 'rahasia123',
         ]))->assertRedirect();
 
         $user = User::where('username', '30001')->firstOrFail();
-        $this->assertSame('budi@test.id', $user->email);
+        $this->assertNull($user->email);
+        $this->assertFalse(\Illuminate\Support\Facades\Hash::check('rahasia123', $user->password));
     }
 
     public function test_editing_employee_without_account_does_not_force_one(): void
@@ -70,9 +73,9 @@ class EmployeeAccountTest extends TestCase
         $this->actingAs($admin)->put(route('admin.employees.update', $employee), $edit)->assertRedirect();
         $this->assertNull($employee->fresh()->user_id);
 
-        // Diisi email dan password: akun dibuat
+        // Form karyawan tidak lagi membuat akun: email/password awal diabaikan, akun dibuat di Pengguna & Akses
         $this->put(route('admin.employees.update', $employee), array_merge($edit, ['login_email' => 'tanpa@test.id', 'password' => 'rahasia123']))->assertRedirect();
-        $this->assertSame('30002', User::findOrFail($employee->fresh()->user_id)->username);
+        $this->assertNull($employee->fresh()->user_id);
     }
 
     public function test_editing_is_not_blocked_when_another_account_holds_the_username(): void

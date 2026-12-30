@@ -35,6 +35,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PushTokenController;
 use App\Http\Controllers\RecurringDeductionController;
 use App\Http\Controllers\SubmissionController;
+use App\Http\Controllers\WhatsappVerificationController;
 use App\Http\Controllers\WorkspaceController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -44,6 +45,11 @@ Route::middleware('auth')->group(function () {
 
     // Home untuk semua user: sapaan, absen, dan status hari ini
     Route::get('/', fn () => view('home'))->name('home');
+
+    // Verifikasi nomor WhatsApp lewat OTP (popup Home, sebulan sekali)
+    Route::post('/whatsapp-otp/send', [WhatsappVerificationController::class, 'send'])->middleware('throttle:8,1')->name('whatsapp-otp.send');
+    Route::post('/whatsapp-otp/verify', [WhatsappVerificationController::class, 'verify'])->middleware('throttle:10,1')->name('whatsapp-otp.verify');
+    Route::post('/whatsapp-otp/dismiss', [WhatsappVerificationController::class, 'dismiss'])->name('whatsapp-otp.dismiss');
     // Detail pengumuman: hanya yang sudah terbit dan belum berakhir
     Route::get('/announcements/{announcement}', fn (int $announcement) => view('pengumuman.show', [
         'announcement' => \App\Models\Announcement::active()->findOrFail($announcement),
@@ -287,6 +293,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'permission:admin.ac
         Route::put('users/{user}', [UserAccessController::class, 'update'])->name('users.update');
         Route::put('users/{user}/employee', [UserAccessController::class, 'linkEmployee'])->middleware('permission:users.link_employee')->name('users.employee');
         Route::delete('users/{user}', [UserAccessController::class, 'destroy'])->middleware('permission:users.delete')->name('users.destroy');
+        Route::get('whatsapp-verifications', [\App\Http\Controllers\Admin\WhatsappVerificationController::class, 'index'])->name('whatsapp-verifications.index');
     });
 
     // Pengaturan Overtime Calculation (Settings - Single Form)

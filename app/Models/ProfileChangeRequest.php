@@ -75,6 +75,11 @@ class ProfileChangeRequest extends Model
         return $this->belongsTo(User::class, 'requested_by');
     }
 
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
     public function scopePending(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_PENDING);

@@ -150,4 +150,42 @@ class ProfileChangeTest extends TestCase
             ->assertSee('Jl. Sudirman No. 2, Jakarta')
             ->assertSee('40111');
     }
+
+    public function test_hr_list_is_a_table_with_search_and_status_filter(): void
+    {
+        [$user, $employee] = $this->employeeUser();
+        $this->actingAs($user)->post('/profile/personal/edit', ['phone' => '081200000007']);
+        $this->actingAs($user)->post('/profile/identity/edit', ['npwp' => '1234567890123456']);
+
+        $hr = $this->hrUser();
+
+        // Default: hanya yang menunggu persetujuan, bentuk tabel
+        $this->actingAs($hr)->get('/admin/profile-changes')
+            ->assertOk()
+            ->assertSee('table-modern', false)
+            ->assertSee('081200000007')
+            ->assertSee('Menunggu persetujuan');
+
+        // Pencarian nama karyawan
+        $this->actingAs($hr)->get('/admin/profile-changes?q=TidakAdaOrangIni')
+            ->assertOk()
+            ->assertDontSee('081200000007')
+            ->assertSee('Data tidak ditemukan');
+
+        // Filter bagian identitas menyembunyikan pengajuan pribadi
+        $this->actingAs($hr)->get('/admin/profile-changes?section=identitas')
+            ->assertOk()
+            ->assertDontSee('081200000007');
+
+        // Setelah disetujui: tidak lagi di antrean pending, tampil di filter Disetujui
+        $request = ProfileChangeRequest::where('section', 'pribadi')->first();
+        $this->actingAs($hr)->post(route('admin.profile-changes.approve', $request));
+
+        $this->actingAs($hr)->get('/admin/profile-changes?status=approved')
+            ->assertOk()
+            ->assertSee('Disetujui')
+            ->assertSee('081200000007');
+        $this->actingAs($hr)->get('/admin/profile-changes')
+            ->assertDontSee('081200000007');
+    }
 }

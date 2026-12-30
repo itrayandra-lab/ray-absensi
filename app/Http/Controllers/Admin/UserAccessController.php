@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Employee;
 use App\Models\User;
+use App\Services\SsoUserApiException;
+use App\Services\SsoUserService;
 use App\Support\ListQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,6 +46,7 @@ class UserAccessController extends Controller
             'user' => $user->load(['employee', 'roles']),
             'roles' => $this->assignableRoles($request),
             'branches' => Branch::orderBy('name')->get(),
+            'ssoConfigured' => app(SsoUserService::class)->configured(),
             // Karyawan yang belum punya akun (terputus), untuk dihubungkan ke akun ini
             'freeEmployees' => Employee::with('company')->whereNull('user_id')->orderBy('name')->get(),
         ]);
@@ -89,10 +92,36 @@ class UserAccessController extends Controller
             'roles' => ['nullable', 'array'],
             'roles.*' => ['string', 'in:'.implode(',', $assignable)],
             'branch_id' => ['nullable', 'exists:branches,id'],
-            'password' => ['nullable', 'confirmed', Password::min(8)],
+            'create_sso' => ['nullable', 'boolean'],
+            // Dicentang "Buat akun SSO Raycorp" berarti password wajib diisi (sekalian jadi password SSO).
+            'password' => ['nullable', 'required_if:create_sso,1', 'confirmed', Password::min(8)],
         ], [
             'roles.*.in' => 'Role yang dipilih tidak tersedia untuk Anda.',
+            'password.required_if' => 'Isi password baru untuk membuat akun SSO Raycorp.',
         ]);
+
+        // Buat akun SSO Raycorp (POST /api/users) bila dicentang dan belum terhubung.
+        // Nama, employee_id (= ID karyawan / username), dan email diambil otomatis;
+        // email kosong dibuat {id_karyawan}@rayandra.com. Admin cukup isi password;
+        // password itu juga memperbarui password lokal akun ini.
+        $ssoResult = null;
+        $employeeId = $user->employee?->employee_code ?? $user->username;
+        if (! empty($data['create_sso']) && ! $user->sso_sub && ! empty($data['password']) && $employeeId) {
+            try {
+                $ssoResult = app(SsoUserService::class)->createUser([
+                    'name' => $user->employee?->name ?? $user->name,
+                    'employee_id' => $employeeId,
+                    'email' => $user->email ?? $user->employee?->email ?? "{$employeeId}@rayandra.com",
+                    'password' => $data['password'],
+                ]);
+            } catch (SsoUserApiException $e) {
+                if ($e->status === 422 && $e->errors) {
+                    throw ValidationException::withMessages($e->errors);
+                }
+
+                return back()->withInput($request->except('password'))->with('error', $e->getMessage());
+            }
+        }
 
         // Tidak boleh mengubah role sendiri, supaya tidak terkunci dari sistem
         if (! $user->is($request->user())) {
@@ -110,11 +139,43 @@ class UserAccessController extends Controller
         $user->forceFill(['branch_id' => $data['branch_id'] ?? null])->save();
 
         if (! empty($data['password'])) {
-            // Kolom password memakai cast 'hashed' di model, jadi cukup isi nilai mentahnya
+            // Password yang diisi memperbarui password lokal (cast 'hashed' di model)
+            // sekaligus dipakai membuat akun SSO di atas bila dicentang.
             $user->forceFill(['password' => $data['password']])->save();
         }
 
+        if ($ssoResult) {
+            // Kaitkan akun lokal dengan user SSO (sub) dan isi email lokal bila masih kosong,
+            // supaya provisioning saat login SSO mencocokkan akun yang sama.
+            $updates = [];
+            if ($ssoResult['outcome'] === 'created') {
+                $sub = $ssoResult['data']['uuid'] ?? $ssoResult['data']['id'] ?? null;
+                if ($sub && ! User::where('sso_sub', $sub)->where('id', '!=', $user->id)->exists()) {
+                    $updates['sso_sub'] = (string) $sub;
+                }
+            }
+            $ssoEmail = $user->email ?? $user->employee?->email ?? "{$employeeId}@rayandra.com";
+            if (! $user->email && ! User::where('email', $ssoEmail)->where('id', '!=', $user->id)->exists()) {
+                $updates['email'] = $ssoEmail;
+            }
+            if ($updates) {
+                $user->forceFill($updates)->save();
+            }
+        }
+
         app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        if (($ssoResult['outcome'] ?? null) === 'already_exists') {
+            return redirect()->route('admin.users.edit', $user)
+                ->with('warning', "Akses {$user->name} diperbarui. Akun ini sudah terdaftar di SSO Raycorp (email/ID karyawan sudah dipakai) — password SSO lama tidak diubah.");
+        }
+
+        if (($ssoResult['outcome'] ?? null) === 'created') {
+            $username = $ssoResult['data']['username'] ?? $employeeId;
+
+            return redirect()->route('admin.users.edit', $user)
+                ->with('status', "Akses {$user->name} diperbarui dan akun SSO Raycorp berhasil dibuat. User bisa langsung login dengan ID karyawan {$employeeId} (username: {$username}) dan password yang baru dibuat.");
+        }
 
         return redirect()->route('admin.users.index')->with('status', "Akses {$user->name} diperbarui.");
     }

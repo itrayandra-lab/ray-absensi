@@ -162,7 +162,6 @@ return [
     'attributes' => [
         'login' => 'ID karyawan atau email',
         'email' => 'Email',
-        'login_email' => 'Email login',
         'password' => 'Password',
         'password_confirmation' => 'Konfirmasi password',
         'current_password' => 'Password saat ini',
